@@ -11,6 +11,8 @@
   "dependencies": {
     "@capacitor/android": "^7.4.3",
     "@capacitor/core": "^7.4.3",
+    "@cadview/core": "*",
+    "@cadview/dwg": "*",
     "pdfjs-dist": "^5.4.394",
     "tesseract.js": "^6.0.1"
   },

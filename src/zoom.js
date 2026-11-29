@@ -3,9 +3,7 @@ export function setupPinchZoom(viewer, canvas, onZoom) {
   let startDistance = 0;
   let startScale = 1;
   let scale = 1;
-  let lastTap = 0;
-  let lastTapX = 0;
-  let lastTapY = 0;
+  let pendingFrame = null;
 
   const minZoom = 0.35;
   const maxZoom = 4;
@@ -16,68 +14,39 @@ export function setupPinchZoom(viewer, canvas, onZoom) {
     return Math.hypot(dx, dy);
   }
 
-  function handleTouchStart(event) {
+  viewer.addEventListener("touchstart", event => {
     if (event.touches.length === 2) {
       startDistance = distance(event.touches);
       startScale = scale;
-      return;
     }
+  }, { passive: true });
 
-    if (event.touches.length === 1) {
-      const touch = event.touches[0];
-      const now = Date.now();
-
-      const dx = touch.clientX - lastTapX;
-      const dy = touch.clientY - lastTapY;
-
-      if (now - lastTap < 300 && Math.hypot(dx, dy) < 30) {
-        scale = scale > 1 ? 1 : 2;
-        onZoom(scale);
-        lastTap = 0;
-      } else {
-        lastTap = now;
-        lastTapX = touch.clientX;
-        lastTapY = touch.clientY;
-      }
-    }
-  }
-
-  function handleTouchMove(event) {
+  viewer.addEventListener("touchmove", event => {
     if (event.touches.length !== 2 || !startDistance) return;
 
     event.preventDefault();
 
-    const currentDistance = distance(event.touches);
-
-    const nextScale = Math.max(
+    scale = Math.max(
       minZoom,
       Math.min(
         maxZoom,
-        startScale * currentDistance / startDistance
+        startScale * distance(event.touches) / startDistance
       )
     );
 
-    if (Math.abs(nextScale - scale) > 0.015) {
-      scale = nextScale;
+    if (pendingFrame !== null) return;
+
+    pendingFrame = requestAnimationFrame(() => {
+      pendingFrame = null;
       onZoom(scale);
+    });
+  }, { passive: false });
+
+  viewer.addEventListener("touchend", event => {
+    if (event.touches.length < 2) {
+      startDistance = 0;
     }
-  }
-
-  function handleTouchEnd() {
-    startDistance = 0;
-  }
-
-  viewer.style.touchAction = "pan-x pan-y";
-
-  viewer.addEventListener("touchstart", handleTouchStart, {
-    passive: true
-  });
-
-  viewer.addEventListener("touchmove", handleTouchMove, {
-    passive: false
-  });
-
-  viewer.addEventListener("touchend", handleTouchEnd);
+  }, { passive: true });
 
   return {
     setZoom(value) {
@@ -87,12 +56,6 @@ export function setupPinchZoom(viewer, canvas, onZoom) {
 
     getZoom() {
       return scale;
-    },
-
-    destroy() {
-      viewer.removeEventListener("touchstart", handleTouchStart);
-      viewer.removeEventListener("touchmove", handleTouchMove);
-      viewer.removeEventListener("touchend", handleTouchEnd);
     }
   };
 }

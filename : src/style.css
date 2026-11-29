@@ -1,0 +1,108 @@
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+  background: #eef2f7;
+  color: #172033;
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 18px;
+  background: #102b50;
+  color: white;
+}
+
+.topbar h2 {
+  margin: 0;
+  font-size: 20px;
+}
+
+button {
+  border: 0;
+  border-radius: 7px;
+  padding: 10px 14px;
+  background: #1769d2;
+  color: white;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+button:active {
+  opacity: 0.75;
+}
+
+main {
+  padding: 14px;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 9px;
+  margin-bottom: 14px;
+}
+
+.toolbar input {
+  min-width: 150px;
+  flex: 1;
+  padding: 11px;
+  border: 1px solid #cbd5e1;
+  border-radius: 7px;
+  font-size: 15px;
+}
+
+#pageStatus {
+  font-weight: bold;
+  font-size: 14px;
+}
+
+#viewer {
+  width: 100%;
+  min-height: 70vh;
+  overflow: auto;
+  padding: 15px;
+  background: #dce3ed;
+  border-radius: 10px;
+  text-align: center;
+}
+
+#pdfCanvas {
+  display: block;
+  max-width: none;
+  height: auto;
+  margin: 0 auto;
+  background: white;
+  box-shadow: 0 2px 12px #0002;
+}
+
+@media (max-width: 600px) {
+  .topbar {
+    padding: 12px;
+  }
+
+  .topbar h2 {
+    font-size: 16px;
+  }
+
+  main {
+    padding: 8px;
+  }
+
+  .toolbar button {
+    padding: 9px 11px;
+  }
+
+  #viewer {
+    min-height: 75vh;
+    padding: 8px;
+  }
+}

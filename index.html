@@ -3,8 +3,8 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport"
-    content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#102b50">
   <title>PDF MASTER PRO</title>
 </head>
 <body>
@@ -22,18 +22,29 @@
         placeholder="Search PDF text">
 
       <button id="searchBtn">Search</button>
+      <button id="previousMatchBtn">Previous Match</button>
+      <button id="nextMatchBtn">Next Match</button>
+
       <button id="zoomInBtn">Zoom +</button>
       <button id="zoomOutBtn">Zoom -</button>
-      <button id="prevBtn">Previous</button>
-      <button id="nextBtn">Next</button>
+
+      <button id="prevBtn">Previous Page</button>
+      <button id="nextBtn">Next Page</button>
+
       <span id="pageStatus">Page 0 / 0</span>
     </div>
 
+    <div id="searchStatus" aria-live="polite"></div>
+
     <div id="viewer">
-      <canvas id="pdfCanvas"></canvas>
+      <div id="pageContainer">
+        <canvas id="pdfCanvas"></canvas>
+        <div id="highlightLayer"></div>
+      </div>
     </div>
   </main>
 
   <script type="module" src="/src/main.js"></script>
+
 </body>
 </html>

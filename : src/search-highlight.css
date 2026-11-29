@@ -1,0 +1,36 @@
+
+#pageContainer {
+  position: relative;
+  display: inline-block;
+  margin: 0 auto;
+  line-height: 0;
+}
+
+#pdfCanvas {
+  display: block;
+  position: relative;
+  z-index: 1;
+}
+
+#highlightLayer {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.search-highlight {
+  position: absolute;
+  background: rgba(255, 220, 0, 0.45);
+  border: 1px solid rgba(255, 160, 0, 0.8);
+  border-radius: 2px;
+  pointer-events: none;
+}
+
+#searchStatus {
+  padding: 8px;
+  color: #1769d2;
+  font-size: 14px;
+  font-weight: bold;
+}

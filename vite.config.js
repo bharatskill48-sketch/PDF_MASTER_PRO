@@ -2,15 +2,26 @@
 import { defineConfig } from "vite";
 
 export default defineConfig({
-  base: "./",
+  base: "/PDF_MASTER_PRO/",
+
+  publicDir: "public",
 
   build: {
     outDir: "dist",
     assetsDir: "assets",
-    emptyOutDir: true
+    emptyOutDir: true,
+
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          pdf: ["pdfjs-dist"],
+          cad: ["@cadview/core", "@cadview/dwg"]
+        }
+      }
+    }
   },
 
-  server: {
-    host: "0.0.0.0"
+  optimizeDeps: {
+    include: ["pdfjs-dist"]
   }
 });

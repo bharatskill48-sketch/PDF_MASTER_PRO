@@ -335,3 +335,5 @@ $("previousMatchBtn").onclick = async () => {
 };
 
 console.log("PDF MASTER PRO initialized.");
+
+alert("PDF MASTER PRO JavaScript is running!");

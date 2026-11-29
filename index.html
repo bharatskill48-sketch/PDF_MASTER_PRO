@@ -1,0 +1,39 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport"
+    content="width=device-width, initial-scale=1.0">
+  <title>PDF MASTER PRO</title>
+</head>
+<body>
+
+  <header class="topbar">
+    <h2>PDF MASTER PRO</h2>
+    <button id="openBtn">Open PDF</button>
+    <input id="fileInput" type="file"
+      accept=".pdf,application/pdf" hidden>
+  </header>
+
+  <main>
+    <div class="toolbar">
+      <input id="searchInput"
+        placeholder="Search PDF text">
+
+      <button id="searchBtn">Search</button>
+      <button id="zoomInBtn">Zoom +</button>
+      <button id="zoomOutBtn">Zoom -</button>
+      <button id="prevBtn">Previous</button>
+      <button id="nextBtn">Next</button>
+      <span id="pageStatus">Page 0 / 0</span>
+    </div>
+
+    <div id="viewer">
+      <canvas id="pdfCanvas"></canvas>
+    </div>
+  </main>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

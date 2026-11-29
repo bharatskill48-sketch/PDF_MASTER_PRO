@@ -3,28 +3,30 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#102b50">
-  <meta name="description" content="PDF MASTER PRO - Professional PDF Viewer and Reader">
   <title>PDF MASTER PRO</title>
 </head>
 <body>
 
   <header class="topbar">
     <h2>PDF MASTER PRO</h2>
+
     <button id="openBtn" type="button">Open PDF</button>
+    <button id="openCADBtn" type="button">Open DWG / DXF</button>
+
     <input id="fileInput" type="file"
       accept=".pdf,application/pdf" hidden>
+
+    <input id="cadFileInput" type="file"
+      accept=".dwg,.dxf" hidden>
   </header>
 
   <main>
-    <section class="toolbar">
-      <input
-        id="searchInput"
-        type="search"
-        placeholder="Search PDF text"
-        aria-label="Search PDF text"
-      >
+    <div class="toolbar">
+
+      <input id="searchInput"
+        placeholder="Search PDF text">
 
       <button id="searchBtn" type="button">Search</button>
       <button id="previousMatchBtn" type="button">Previous Match</button>
@@ -36,17 +38,32 @@
       <button id="prevBtn" type="button">Previous Page</button>
       <button id="nextBtn" type="button">Next Page</button>
 
-      <span id="pageStatus" aria-live="polite">Page 0 / 0</span>
-    </section>
+      <button id="fitCADBtn" type="button">Fit Drawing</button>
+
+      <span id="pageStatus">Page 0 / 0</span>
+    </div>
 
     <div id="searchStatus" aria-live="polite"></div>
 
-    <section id="viewer">
-      <div id="pageContainer">
-        <canvas id="pdfCanvas"></canvas>
-        <div id="highlightLayer"></div>
+    <section id="pdfViewer">
+      <div id="viewer">
+        <div id="pageContainer">
+          <canvas id="pdfCanvas"></canvas>
+          <div id="highlightLayer"></div>
+        </div>
       </div>
     </section>
+
+    <section id="cadViewerSection" hidden>
+      <h3 id="cadFileName">CAD Drawing</h3>
+      <div id="cadViewerContainer">
+        <canvas id="cadCanvas"></canvas>
+      </div>
+      <div id="cadStatus" aria-live="polite"></div>
+      <div id="cadLayers"></div>
+    </section>
+
+    <div id="toast" role="status"></div>
   </main>
 
   <script type="module" src="./src/main.js"></script>

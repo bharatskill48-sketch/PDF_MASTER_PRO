@@ -1,29 +1,35 @@
 
 import * as pdfjsLib from "pdfjs-dist";
 import worker from "pdfjs-dist/build/pdf.worker.min.mjs?url";
+import { searchPDF } from "./search.js";
 import "./style.css";
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = worker;
 
-const fileInput = document.getElementById("fileInput");
-const openBtn = document.getElementById("openBtn");
-const canvas = document.getElementById("pdfCanvas");
+const $ = id => document.getElementById(id);
+
+const fileInput = $("fileInput");
+const canvas = $("pdfCanvas");
 const ctx = canvas.getContext("2d");
 
 let pdfDoc = null;
 let currentPage = 1;
 let zoom = 1;
 let renderTask = null;
+let searchResults = [];
+let searchIndex = 0;
 
-openBtn.onclick = () => fileInput.click();
+$("openBtn").onclick = () => fileInput.click();
 
-fileInput.onchange = async (event) => {
+fileInput.onchange = async event => {
   const file = event.target.files[0];
-
   if (!file) return;
 
-  if (file.type !== "application/pdf") {
-    alert("Please select a PDF file");
+  if (
+    file.type !== "application/pdf" &&
+    !file.name.toLowerCase().endsWith(".pdf")
+  ) {
+    alert("Please select a PDF file.");
     return;
   }
 
@@ -37,12 +43,12 @@ fileInput.onchange = async (event) => {
 
     currentPage = 1;
     zoom = 1;
+    searchResults = [];
 
-    renderPage();
-
+    await renderPage();
   } catch (error) {
     console.error(error);
-    alert("PDF could not be opened");
+    alert("PDF could not be opened.");
   }
 };
 
@@ -55,15 +61,11 @@ async function renderPage() {
   }
 
   const page = await pdfDoc.getPage(currentPage);
-
-  const viewport = page.getViewport({
-    scale: zoom
-  });
-
+  const viewport = page.getViewport({ scale: zoom });
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
 
-  canvas.width = viewport.width * dpr;
-  canvas.height = viewport.height * dpr;
+  canvas.width = Math.floor(viewport.width * dpr);
+  canvas.height = Math.floor(viewport.height * dpr);
 
   canvas.style.width = viewport.width + "px";
   canvas.style.height = viewport.height + "px";
@@ -72,7 +74,7 @@ async function renderPage() {
 
   renderTask = page.render({
     canvasContext: ctx,
-    viewport: viewport
+    viewport
   });
 
   try {
@@ -83,30 +85,112 @@ async function renderPage() {
     }
   }
 
-  document.getElementById("pageStatus").textContent =
+  $("pageStatus").textContent =
     `Page ${currentPage} / ${pdfDoc.numPages}`;
 }
 
-document.getElementById("zoomInBtn").onclick = () => {
+async function goToPage(pageNumber) {
+  if (!pdfDoc) return;
+
+  currentPage = Math.max(
+    1,
+    Math.min(pdfDoc.numPages, pageNumber)
+  );
+
+  await renderPage();
+}
+
+$("zoomInBtn").onclick = () => {
   zoom = Math.min(zoom * 1.2, 4);
   renderPage();
 };
 
-document.getElementById("zoomOutBtn").onclick = () => {
+$("zoomOutBtn").onclick = () => {
   zoom = Math.max(zoom / 1.2, 0.35);
   renderPage();
 };
 
-document.getElementById("nextBtn").onclick = () => {
-  if (pdfDoc && currentPage < pdfDoc.numPages) {
-    currentPage++;
-    renderPage();
-  }
+$("nextBtn").onclick = () => {
+  goToPage(currentPage + 1);
 };
 
-document.getElementById("prevBtn").onclick = () => {
-  if (pdfDoc && currentPage > 1) {
-    currentPage--;
-    renderPage();
-  }
+$("prevBtn").onclick = () => {
+  goToPage(currentPage - 1);
 };
+
+// PDF TEXT SEARCH
+
+async function runSearch() {
+  if (!pdfDoc) {
+    alert("Please open a PDF first.");
+    return;
+  }
+
+  const query = $("searchInput").value.trim();
+
+  if (!query) {
+    alert("Enter text to search.");
+    return;
+  }
+
+  $("searchBtn").disabled = true;
+  $("searchBtn").textContent = "Searching...";
+
+  try {
+    searchResults = await searchPDF(pdfDoc, query);
+    searchIndex = 0;
+
+    if (!searchResults.length) {
+      alert("No matching text found.");
+      return;
+    }
+
+    await showSearchResult();
+  } catch (error) {
+    console.error(error);
+    alert("Search failed.");
+  } finally {
+    $("searchBtn").disabled = false;
+    $("searchBtn").textContent = "Search";
+  }
+}
+
+async function showSearchResult() {
+  const result = searchResults[searchIndex];
+
+  await goToPage(result.page);
+
+  $("pageStatus").textContent =
+    `Page ${result.page} | Match ${searchIndex + 1}/${searchResults.length}`;
+}
+
+$("searchBtn").onclick = runSearch;
+
+$("searchInput").addEventListener("keydown", event => {
+  if (event.key === "Enter") {
+    runSearch();
+  }
+});
+
+// NEXT SEARCH RESULT
+
+function nextSearchResult() {
+  if (!searchResults.length) return;
+
+  searchIndex =
+    (searchIndex + 1) % searchResults.length;
+
+  showSearchResult();
+}
+
+function previousSearchResult() {
+  if (!searchResults.length) return;
+
+  searchIndex =
+    (searchIndex - 1 + searchResults.length) %
+    searchResults.length;
+
+  showSearchResult();
+}
+
+console.log("PDF MASTER PRO initialized.");

@@ -1,8 +1,9 @@
 
 import { CadViewer } from "@cadview/core";
-import { dwgConverter } from "@cadview/dwg";
+import { dwgConverter, initWasm } from "@cadview/dwg";
 
 let viewer = null;
+let currentFile = null;
 
 export function initializeCAD(canvas) {
   if (!canvas) {
@@ -11,6 +12,7 @@ export function initializeCAD(canvas) {
 
   if (viewer) {
     viewer.destroy();
+    viewer = null;
   }
 
   viewer = new CadViewer(canvas, {
@@ -20,6 +22,10 @@ export function initializeCAD(canvas) {
   });
 
   return viewer;
+}
+
+export async function preloadCADEngine() {
+  await initWasm();
 }
 
 export async function openCADFile(file) {
@@ -37,21 +43,24 @@ export async function openCADFile(file) {
     throw new Error("Only DWG and DXF files are supported.");
   }
 
+  currentFile = file;
+
   await viewer.loadFile(file);
   viewer.fitToView();
 
   return {
     name: file.name,
+    size: file.size,
     layers: viewer.getLayers()
   };
 }
 
 export function fitCADDrawing() {
-  if (viewer) viewer.fitToView();
+  viewer?.fitToView();
 }
 
-export function setCADTool(tool) {
-  if (viewer) viewer.setTool(tool);
+export function setCADTool(tool = "pan") {
+  viewer?.setTool(tool);
 }
 
 export function getCADLayers() {
@@ -59,9 +68,7 @@ export function getCADLayers() {
 }
 
 export function setCADLayerVisibility(name, visible) {
-  if (viewer) {
-    viewer.setLayerVisible(name, visible);
-  }
+  viewer?.setLayerVisible(name, visible);
 }
 
 export function closeCADViewer() {
@@ -69,4 +76,6 @@ export function closeCADViewer() {
     viewer.destroy();
     viewer = null;
   }
+
+  currentFile = null;
 }

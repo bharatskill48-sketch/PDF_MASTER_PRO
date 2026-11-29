@@ -1,0 +1,65 @@
+
+/* PDF MASTER PRO - Dark & Light Theme */
+
+body {
+  background: #f4f6fa;
+  color: #1f2937;
+  transition: background 0.25s, color 0.25s;
+}
+
+/* Dark Theme */
+body.dark-theme {
+  background: #111827;
+  color: #f9fafb;
+}
+
+/* Header */
+body.dark-theme header,
+body.dark-theme .topbar,
+body.dark-theme .toolbar {
+  background: #1f2937;
+  color: #ffffff;
+  border-color: #374151;
+}
+
+/* Buttons */
+body.dark-theme button {
+  background: #374151;
+  color: #ffffff;
+  border: 1px solid #4b5563;
+}
+
+body.dark-theme button:hover {
+  background: #4b5563;
+}
+
+/* Input Fields */
+body.dark-theme input,
+body.dark-theme select,
+body.dark-theme textarea {
+  background: #1f2937;
+  color: #ffffff;
+  border: 1px solid #4b5563;
+}
+
+/* PDF Viewer */
+body.dark-theme #viewer {
+  background: #111827;
+  color: #ffffff;
+}
+
+/* PDF Canvas */
+body.dark-theme #pdfCanvas {
+  background: #ffffff;
+}
+
+/* Page Status */
+body.dark-theme #pageStatus {
+  color: #d1d5db;
+}
+
+/* Disabled Buttons */
+body.dark-theme button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

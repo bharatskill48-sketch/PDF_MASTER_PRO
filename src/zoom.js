@@ -1,69 +1,98 @@
+
 export function setupPinchZoom(viewer, canvas, onZoom) {
-let startDistance = 0;
-let startScale = 1;
-let lastTap = 0;
-let scale = 1;
+  let startDistance = 0;
+  let startScale = 1;
+  let scale = 1;
+  let lastTap = 0;
+  let lastTapX = 0;
+  let lastTapY = 0;
 
-const minZoom = 0.35;
-const maxZoom = 4;
+  const minZoom = 0.35;
+  const maxZoom = 4;
 
-function distance(touches) {
-const dx = touches[0].clientX - touches[1].clientX;
-const dy = touches[0].clientY - touches[1].clientY;
+  function distance(touches) {
+    const dx = touches[0].clientX - touches[1].clientX;
+    const dy = touches[0].clientY - touches[1].clientY;
+    return Math.hypot(dx, dy);
+  }
 
-return Math.hypot(dx, dy);
+  function handleTouchStart(event) {
+    if (event.touches.length === 2) {
+      startDistance = distance(event.touches);
+      startScale = scale;
+      return;
+    }
 
-}
+    if (event.touches.length === 1) {
+      const touch = event.touches[0];
+      const now = Date.now();
 
-viewer.addEventListener("touchstart", event => {
-if (event.touches.length === 2) {
-startDistance = distance(event.touches);
-startScale = scale;
-}
+      const dx = touch.clientX - lastTapX;
+      const dy = touch.clientY - lastTapY;
 
-if (event.touches.length === 1) {  
-  const now = Date.now();  
+      if (now - lastTap < 300 && Math.hypot(dx, dy) < 30) {
+        scale = scale > 1 ? 1 : 2;
+        onZoom(scale);
+        lastTap = 0;
+      } else {
+        lastTap = now;
+        lastTapX = touch.clientX;
+        lastTapY = touch.clientY;
+      }
+    }
+  }
 
-  if (now - lastTap < 300) {  
-    scale = Math.min(scale * 1.5, maxZoom);  
-    onZoom(scale);  
-  }  
+  function handleTouchMove(event) {
+    if (event.touches.length !== 2 || !startDistance) return;
 
-  lastTap = now;  
-}
+    event.preventDefault();
 
-}, { passive: true });
+    const currentDistance = distance(event.touches);
 
-viewer.addEventListener("touchmove", event => {
-if (event.touches.length !== 2 || !startDistance) return;
+    const nextScale = Math.max(
+      minZoom,
+      Math.min(
+        maxZoom,
+        startScale * currentDistance / startDistance
+      )
+    );
 
-const currentDistance = distance(event.touches);  
+    if (Math.abs(nextScale - scale) > 0.015) {
+      scale = nextScale;
+      onZoom(scale);
+    }
+  }
 
-scale = Math.max(  
-  minZoom,  
-  Math.min(  
-    maxZoom,  
-    startScale * currentDistance / startDistance  
-  )  
-);  
+  function handleTouchEnd() {
+    startDistance = 0;
+  }
 
-onZoom(scale);
+  viewer.style.touchAction = "pan-x pan-y";
 
-}, { passive: true });
+  viewer.addEventListener("touchstart", handleTouchStart, {
+    passive: true
+  });
 
-viewer.addEventListener("touchend", () => {
-startDistance = 0;
-}, { passive: true });
+  viewer.addEventListener("touchmove", handleTouchMove, {
+    passive: false
+  });
 
-return {
-setZoom(value) {
-scale = Math.max(minZoom, Math.min(maxZoom, value));
-onZoom(scale);
-},
+  viewer.addEventListener("touchend", handleTouchEnd);
 
-getZoom() {  
-  return scale;  
-}
+  return {
+    setZoom(value) {
+      scale = Math.max(minZoom, Math.min(maxZoom, value));
+      onZoom(scale);
+    },
 
-};
+    getZoom() {
+      return scale;
+    },
+
+    destroy() {
+      viewer.removeEventListener("touchstart", handleTouchStart);
+      viewer.removeEventListener("touchmove", handleTouchMove);
+      viewer.removeEventListener("touchend", handleTouchEnd);
+    }
+  };
 }

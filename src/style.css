@@ -1,107 +1,184 @@
-- {
+
+* {
   box-sizing: border-box;
-  }
+}
+
+html, body {
+  margin: 0;
+  width: 100%;
+  min-height: 100%;
+  font-family: Arial, sans-serif;
+  background: #101827;
+  color: #fff;
+}
 
 body {
-margin: 0;
-font-family: Arial, sans-serif;
-background: #eef2f7;
-color: #172033;
+  overflow-x: hidden;
 }
 
 .topbar {
-display: flex;
-align-items: center;
-justify-content: space-between;
-gap: 12px;
-padding: 14px 18px;
-background: #102b50;
-color: white;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 12px;
+  background: #102b50;
+  position: sticky;
+  top: 0;
+  z-index: 20;
 }
 
 .topbar h2 {
-margin: 0;
-font-size: 20px;
+  margin: 0 auto 0 0;
+  font-size: 19px;
 }
 
 button {
-border: 0;
-border-radius: 7px;
-padding: 10px 14px;
-background: #1769d2;
-color: white;
-font-weight: bold;
-cursor: pointer;
+  border: 0;
+  border-radius: 8px;
+  padding: 11px 14px;
+  background: #1769d2;
+  color: white;
+  font-weight: bold;
+  cursor: pointer;
+  touch-action: manipulation;
 }
 
 button:active {
-opacity: 0.75;
+  opacity: .7;
+}
+
+button:disabled {
+  opacity: .45;
 }
 
 main {
-padding: 14px;
+  padding: 10px;
 }
 
 .toolbar {
-display: flex;
-flex-wrap: wrap;
-align-items: center;
-gap: 9px;
-margin-bottom: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 12px;
 }
 
 .toolbar input {
-min-width: 150px;
-flex: 1;
-padding: 11px;
-border: 1px solid #cbd5e1;
-border-radius: 7px;
-font-size: 15px;
+  flex: 1 1 180px;
+  min-width: 0;
+  padding: 12px;
+  border-radius: 8px;
+  border: 1px solid #64748b;
+  font-size: 16px;
 }
 
 #pageStatus {
-font-weight: bold;
-font-size: 14px;
+  font-size: 14px;
+  font-weight: bold;
 }
 
-#viewer {
-width: 100%;
-min-height: 70vh;
-overflow: auto;
-padding: 15px;
-background: #dce3ed;
-border-radius: 10px;
-text-align: center;
+#searchStatus,
+#cadStatus {
+  padding: 8px;
+  color: #b8d7ff;
+}
+
+#viewer,
+#cadViewerContainer {
+  width: 100%;
+  height: 75vh;
+  min-height: 400px;
+  overflow: auto;
+  background: #273449;
+  border-radius: 10px;
+  padding: 10px;
+  overscroll-behavior: contain;
+}
+
+#pageContainer {
+  position: relative;
+  width: max-content;
+  margin: 0 auto;
+  background: white;
+  line-height: 0;
 }
 
 #pdfCanvas {
-display: block;
-max-width: none;
-height: auto;
-margin: 0 auto;
-background: white;
-box-shadow: 0 2px 12px #0002;
+  display: block;
+  max-width: none;
+  height: auto;
+  background: white;
+}
+
+#highlightLayer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.search-highlight {
+  position: absolute;
+  background: rgba(255, 220, 0, .4);
+  border: 1px solid orange;
+  pointer-events: none;
+}
+
+#cadViewerSection {
+  margin-top: 12px;
+}
+
+#cadCanvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+
+#cadLayers {
+  padding: 10px;
+  background: #1d293b;
+  border-radius: 8px;
+}
+
+#toast {
+  position: fixed;
+  bottom: 20px;
+  left: 10px;
+  right: 10px;
+  z-index: 100;
+  padding: 12px;
+  background: #243c59;
+  color: white;
+  border-radius: 8px;
+}
+
+#toast:empty {
+  display: none;
+}
+
+[hidden] {
+  display: none !important;
 }
 
 @media (max-width: 600px) {
-.topbar {
-padding: 12px;
-}
+  .topbar h2 {
+    width: 100%;
+    font-size: 18px;
+  }
 
-.topbar h2 {
-font-size: 16px;
-}
+  .toolbar button,
+  .topbar button {
+    flex: 1 1 auto;
+    font-size: 13px;
+    padding: 10px 8px;
+  }
 
-main {
-padding: 8px;
-}
-
-.toolbar button {
-padding: 9px 11px;
-}
-
-#viewer {
-min-height: 75vh;
-padding: 8px;
-}
+  #viewer,
+  #cadViewerContainer {
+    height: 72vh;
+    min-height: 350px;
+    padding: 5px;
+  }
 }

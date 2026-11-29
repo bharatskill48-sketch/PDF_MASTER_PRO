@@ -5,46 +5,51 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#102b50">
+  <meta name="description" content="PDF MASTER PRO - Professional PDF Viewer and Reader">
   <title>PDF MASTER PRO</title>
 </head>
 <body>
 
   <header class="topbar">
     <h2>PDF MASTER PRO</h2>
-    <button id="openBtn">Open PDF</button>
+    <button id="openBtn" type="button">Open PDF</button>
     <input id="fileInput" type="file"
       accept=".pdf,application/pdf" hidden>
   </header>
 
   <main>
-    <div class="toolbar">
-      <input id="searchInput"
-        placeholder="Search PDF text">
+    <section class="toolbar">
+      <input
+        id="searchInput"
+        type="search"
+        placeholder="Search PDF text"
+        aria-label="Search PDF text"
+      >
 
-      <button id="searchBtn">Search</button>
-      <button id="previousMatchBtn">Previous Match</button>
-      <button id="nextMatchBtn">Next Match</button>
+      <button id="searchBtn" type="button">Search</button>
+      <button id="previousMatchBtn" type="button">Previous Match</button>
+      <button id="nextMatchBtn" type="button">Next Match</button>
 
-      <button id="zoomInBtn">Zoom +</button>
-      <button id="zoomOutBtn">Zoom -</button>
+      <button id="zoomInBtn" type="button">Zoom +</button>
+      <button id="zoomOutBtn" type="button">Zoom -</button>
 
-      <button id="prevBtn">Previous Page</button>
-      <button id="nextBtn">Next Page</button>
+      <button id="prevBtn" type="button">Previous Page</button>
+      <button id="nextBtn" type="button">Next Page</button>
 
-      <span id="pageStatus">Page 0 / 0</span>
-    </div>
+      <span id="pageStatus" aria-live="polite">Page 0 / 0</span>
+    </section>
 
     <div id="searchStatus" aria-live="polite"></div>
 
-    <div id="viewer">
+    <section id="viewer">
       <div id="pageContainer">
         <canvas id="pdfCanvas"></canvas>
         <div id="highlightLayer"></div>
       </div>
-    </div>
+    </section>
   </main>
 
-  <script type="module" src="/src/main.js"></script>
+  <script type="module" src="./src/main.js"></script>
 
 </body>
 </html>

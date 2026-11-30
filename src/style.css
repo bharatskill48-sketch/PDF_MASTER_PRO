@@ -107,3 +107,25 @@ input {
   button { flex: 1 1 auto; }
   #viewer { height: 72vh; }
 }
+
+#viewer {
+  touch-action: pan-x pan-y;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+#pageContainer {
+  transform-origin: top left;
+  will-change: transform;
+}
+
+#pdfCanvas {
+  display: block;
+  max-width: none;
+  height: auto;
+  image-rendering: auto;
+}
+
+#highlightLayer {
+  pointer-events: none;
+}

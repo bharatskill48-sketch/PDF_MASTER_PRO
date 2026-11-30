@@ -1,4 +1,4 @@
-
+oo
 import * as pdfjsLib from "pdfjs-dist";
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import "./style.css";
@@ -422,5 +422,5 @@ $("cadFileInput").addEventListener("change", event => {
 
 // START
 
-status("PDF MASTER PRO Ready");
+console.log("PDF MASTER PRO ready.");
 console.log("PDF MASTER PRO started.");

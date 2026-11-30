@@ -1,179 +1,104 @@
 
+import * as pdfjsLib from "pdfjs-dist";
+import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import "./style.css";
+
+pdfjsLib.GlobalWorkerOptions.workerSrc = workerUrl;
 
 const $ = id => document.getElementById(id);
 
-let pdfjs = null;
-let pdfDoc = null;
-let cadViewer = null;
-let pdfFile = null;
-let page = 1;
+const canvas = $("pdfCanvas");
+const ctx = canvas.getContext("2d", { alpha: false });
+const viewer = $("viewer");
+const container = $("pageContainer");
+const highlights = $("highlightLayer");
+
+let pdf = null;
+let selectedFile = null;
+let pageNumber = 1;
 let zoom = 1;
-let query = "";
-let matches = [];
-let matchIndex = 0;
 let renderTask = null;
 let renderVersion = 0;
-let busy = false;
+let results = [];
+let resultIndex = 0;
+let query = "";
+let renderQueue = Promise.resolve();
 
-const canvas = $("pdfCanvas");
-const ctx = canvas.getContext("2d");
-const viewer = $("pdfViewer");
+function status(message) {
+  $("pageStatus").textContent = message;
+}
 
-function showError(error) {
+function errorMessage(error) {
   console.error(error);
   $("errorStatus").textContent =
-    error?.message || String(error);
+    "Error: " + (error.message || String(error));
 }
 
-function setStatus(text) {
-  $("pageStatus").textContent = text;
+function clearError() {
+  $("errorStatus").textContent = "";
 }
 
-// Attach buttons BEFORE loading libraries.
+// OPEN PDF
 
 $("openBtn").addEventListener("click", () => {
   $("fileInput").click();
 });
 
-$("openCADBtn").addEventListener("click", () => {
-  $("cadFileInput").click();
-});
-
-$("fileInput").addEventListener("change", async e => {
-  const file = e.target.files[0];
+$("fileInput").addEventListener("change", async event => {
+  const file = event.target.files?.[0];
   if (!file) return;
 
   try {
-    await openPDF(file);
-  } catch (err) {
-    showError(err);
+    clearError();
+    status("Opening PDF...");
+
+    const bytes = new Uint8Array(await file.arrayBuffer());
+
+    const newPDF = await pdfjsLib.getDocument({
+      data: bytes,
+      useSystemFonts: true
+    }).promise;
+
+    if (renderTask) {
+      try { renderTask.cancel(); } catch {}
+    }
+
+    const oldPDF = pdf;
+    pdf = newPDF;
+    selectedFile = file;
+    pageNumber = 1;
+    zoom = 1;
+    results = [];
+    resultIndex = 0;
+    query = "";
+
+    $("searchInput").value = "";
+    $("searchStatus").textContent = "";
+    $("downloadBtn").disabled = false;
+
+    viewer.hidden = false;
+    $("cadViewerSection").hidden = true;
+
+    if (oldPDF) {
+      try { await oldPDF.destroy(); } catch {}
+    }
+
+    await renderPage();
+
+  } catch (error) {
+    errorMessage(error);
+    status("PDF could not open.");
   }
 
-  e.target.value = "";
+  event.target.value = "";
 });
 
-$("cadFileInput").addEventListener("change", async e => {
-  const file = e.target.files[0];
-  if (!file) return;
+// RENDER PDF - SERIAL QUEUE
 
-  try {
-    await openCAD(file);
-  } catch (err) {
-    showError(err);
-    $("cadStatus").textContent = "CAD Error: " + err.message;
-  }
-
-  e.target.value = "";
-});
-
-$("prevBtn").addEventListener("click", () => {
-  goToPage(page - 1).catch(showError);
-});
-
-$("nextBtn").addEventListener("click", () => {
-  goToPage(page + 1).catch(showError);
-});
-
-$("downloadBtn").addEventListener("click", () => {
-  if (!pdfFile) return;
-
-  const url = URL.createObjectURL(pdfFile);
-  const a = document.createElement("a");
-
-  a.href = url;
-  a.download = pdfFile.name;
-  a.click();
-
-  setTimeout(() => URL.revokeObjectURL(url), 3000);
-});
-
-$("searchBtn").addEventListener("click", () => {
-  searchPDF().catch(showError);
-});
-
-$("searchInput").addEventListener("keydown", e => {
-  if (e.key === "Enter") searchPDF().catch(showError);
-});
-
-$("nextMatchBtn").addEventListener("click", async () => {
-  if (!matches.length) return;
-
-  matchIndex = (matchIndex + 1) % matches.length;
-  await showMatch();
-});
-
-$("previousMatchBtn").addEventListener("click", async () => {
-  if (!matches.length) return;
-
-  matchIndex =
-    (matchIndex - 1 + matches.length) % matches.length;
-
-  await showMatch();
-});
-
-$("fitCADBtn").addEventListener("click", () => {
-  try {
-    cadViewer?.fitToView();
-  } catch (err) {
-    showError(err);
-  }
-});
-
-// Load libraries separately.
-
-async function loadPDFLibrary() {
-  if (!pdfjs) {
-    pdfjs = await import("pdfjs-dist");
-
-    const worker = await import(
-      "pdfjs-dist/build/pdf.worker.min.mjs?url"
-    );
-
-    pdfjs.GlobalWorkerOptions.workerSrc = worker.default;
-  }
-
-  return pdfjs;
-}
-
-async function openPDF(file) {
-  if (!file.name.toLowerCase().endsWith(".pdf")) {
-    throw new Error("Select a PDF file.");
-  }
-
-  setStatus("Loading PDF...");
-  await loadPDFLibrary();
-
-  const data = new Uint8Array(await file.arrayBuffer());
-
-  const newDoc = await pdfjs.getDocument({
-    data,
-    useSystemFonts: true
-  }).promise;
-
-  if (pdfDoc) await pdfDoc.destroy();
-
-  pdfDoc = newDoc;
-  pdfFile = file;
-  page = 1;
-  zoom = 1;
-  query = "";
-  matches = [];
-
-  $("downloadBtn").disabled = false;
-  $("fitCADBtn").disabled = true;
-
-  viewer.hidden = false;
-  $("cadViewerSection").hidden = true;
-  $("searchStatus").textContent = "";
-
-  await renderPage();
-}
-
-async function renderPage() {
-  if (!pdfDoc) return;
-
+function renderPage() {
   const version = ++renderVersion;
+
+  if (!pdf) return Promise.resolve();
 
   if (renderTask) {
     try {
@@ -181,253 +106,321 @@ async function renderPage() {
     } catch {}
   }
 
-  const currentDoc = pdfDoc;
-  const currentPage = page;
+  const job = async () => {
+    if (version !== renderVersion || !pdf) return;
 
-  const pdfPage = await currentDoc.getPage(currentPage);
+    const currentPDF = pdf;
+    const currentPage = pageNumber;
 
-  if (version !== renderVersion) return;
+    try {
+      const page = await currentPDF.getPage(currentPage);
 
-  const base = pdfPage.getViewport({ scale: 1 });
+      if (version !== renderVersion) return;
 
-  const fit = Math.min(
-    1,
-    (viewer.clientWidth - 24) / base.width
-  );
+      const base = page.getViewport({ scale: 1 });
 
-  const scale = fit * zoom;
-  const viewport = pdfPage.getViewport({ scale });
+      const fit = Math.min(
+        1,
+        Math.max(0.1, (viewer.clientWidth - 24) / base.width)
+      );
 
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const scale = fit * zoom;
+      const viewport = page.getViewport({ scale });
 
-  canvas.width = Math.round(viewport.width * dpr);
-  canvas.height = Math.round(viewport.height * dpr);
+      const dpr = Math.min(
+        window.devicePixelRatio || 1,
+        2
+      );
 
-  canvas.style.width = viewport.width + "px";
-  canvas.style.height = viewport.height + "px";
+      canvas.width = Math.ceil(viewport.width * dpr);
+      canvas.height = Math.ceil(viewport.height * dpr);
 
-  $("pageContainer").style.width = viewport.width + "px";
-  $("pageContainer").style.height = viewport.height + "px";
+      canvas.style.width = viewport.width + "px";
+      canvas.style.height = viewport.height + "px";
 
-  $("highlightLayer").style.width = viewport.width + "px";
-  $("highlightLayer").style.height = viewport.height + "px";
+      container.style.width = viewport.width + "px";
+      container.style.height = viewport.height + "px";
 
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      highlights.style.width = viewport.width + "px";
+      highlights.style.height = viewport.height + "px";
 
-  const task = pdfPage.render({
-    canvasContext: ctx,
-    viewport
-  });
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-  renderTask = task;
+      const task = page.render({
+        canvasContext: ctx,
+        viewport
+      });
 
-  try {
-    await task.promise;
-  } catch (err) {
-    if (err.name !== "RenderingCancelledException") throw err;
-    return;
-  }
+      renderTask = task;
 
-  if (version !== renderVersion) return;
+      await task.promise;
 
-  renderTask = null;
+      if (version !== renderVersion) return;
 
-  setStatus(`Page ${page} / ${pdfDoc.numPages}`);
+      renderTask = null;
 
-  await drawHighlights(pdfPage, viewport);
+      status(`Page ${pageNumber} / ${pdf.numPages}`);
+
+      await drawHighlights(page, viewport, scale);
+
+    } catch (error) {
+      if (error.name !== "RenderingCancelledException") {
+        errorMessage(error);
+      }
+    }
+  };
+
+  renderQueue = renderQueue.then(job, job);
+
+  return renderQueue;
 }
 
-async function drawHighlights(pdfPage, viewport) {
-  const layer = $("highlightLayer");
-  layer.replaceChildren();
+// SEARCH HIGHLIGHTS
 
-  if (!query || !matches.length) return;
+async function drawHighlights(page, viewport, scale) {
+  highlights.replaceChildren();
 
-  const text = await pdfPage.getTextContent();
+  if (!query || !results.length) return;
+
+  const text = await page.getTextContent();
 
   for (const item of text.items) {
     if (!item.str?.toLowerCase().includes(query)) continue;
 
-    const transform = pdfjs.Util.transform(
+    const transform = pdfjsLib.Util.transform(
       viewport.transform,
       item.transform
     );
 
     const height = Math.hypot(transform[2], transform[3]);
 
-    const div = document.createElement("div");
-    div.className = "search-highlight";
-    div.style.left = transform[4] + "px";
-    div.style.top = (transform[5] - height) + "px";
-    div.style.width = (item.width * viewport.scale) + "px";
-    div.style.height = height + "px";
+    const element = document.createElement("div");
+    element.className = "search-highlight";
 
-    layer.appendChild(div);
+    element.style.left = transform[4] + "px";
+    element.style.top = (transform[5] - height) + "px";
+    element.style.width = Math.max(8, item.width * scale) + "px";
+    element.style.height = height + "px";
+
+    highlights.appendChild(element);
   }
 }
 
+// PAGE NAVIGATION
+
 async function goToPage(number) {
-  if (!pdfDoc) {
-    throw new Error("Open a PDF first.");
+  if (!pdf) {
+    status("Please open a PDF first.");
+    return;
   }
 
-  page = Math.max(1, Math.min(pdfDoc.numPages, number));
+  pageNumber = Math.max(
+    1,
+    Math.min(pdf.numPages, number)
+  );
 
   await renderPage();
 }
 
-// PDF SEARCH
+$("nextBtn").addEventListener("click", () => {
+  goToPage(pageNumber + 1);
+});
+
+$("prevBtn").addEventListener("click", () => {
+  goToPage(pageNumber - 1);
+});
+
+// SEARCH
 
 async function searchPDF() {
-  if (!pdfDoc) {
-    throw new Error("Open a PDF first.");
+  if (!pdf) {
+    status("Open a PDF first.");
+    return;
   }
 
   query = $("searchInput").value.trim().toLowerCase();
 
   if (!query) return;
 
-  matches = [];
-  matchIndex = 0;
-
+  $("searchBtn").disabled = true;
   $("searchStatus").textContent = "Searching...";
 
-  for (let i = 1; i <= pdfDoc.numPages; i++) {
-    const p = await pdfDoc.getPage(i);
-    const text = await p.getTextContent();
+  results = [];
+  resultIndex = 0;
 
-    if (text.items.some(item =>
-      item.str?.toLowerCase().includes(query)
-    )) {
-      matches.push(i);
+  try {
+    for (let i = 1; i <= pdf.numPages; i++) {
+      const page = await pdf.getPage(i);
+      const text = await page.getTextContent();
+
+      if (text.items.some(item =>
+        item.str?.toLowerCase().includes(query)
+      )) {
+        results.push(i);
+      }
     }
-  }
 
-  if (!matches.length) {
-    $("searchStatus").textContent = "No results found.";
-    return;
-  }
+    if (!results.length) {
+      $("searchStatus").textContent = "No results found.";
+      highlights.replaceChildren();
+      return;
+    }
 
-  await showMatch();
+    await showResult();
+
+  } catch (error) {
+    errorMessage(error);
+  } finally {
+    $("searchBtn").disabled = false;
+  }
 }
 
-async function showMatch() {
-  page = matches[matchIndex];
+async function showResult() {
+  pageNumber = results[resultIndex];
 
   await renderPage();
 
   $("searchStatus").textContent =
-    `Match ${matchIndex + 1} of ${matches.length} | Page ${page}`;
+    `Match ${resultIndex + 1} of ${results.length} | Page ${pageNumber}`;
 }
 
-// CAD VIEWER
+$("searchBtn").addEventListener("click", searchPDF);
 
-async function openCAD(file) {
-  const ext = file.name.split(".").pop().toLowerCase();
+$("searchInput").addEventListener("keydown", event => {
+  if (event.key === "Enter") searchPDF();
+});
 
-  if (!["dwg", "dxf"].includes(ext)) {
-    throw new Error("Only DWG and DXF files are supported.");
-  }
+$("nextMatchBtn").addEventListener("click", async () => {
+  if (!results.length) return;
 
-  $("cadStatus").textContent = "Loading CAD engine...";
+  resultIndex = (resultIndex + 1) % results.length;
+  await showResult();
+});
 
-  const [{ CadViewer }, { dwgConverter }] = await Promise.all([
-    import("@cadview/core"),
-    import("@cadview/dwg")
-  ]);
+$("previousMatchBtn").addEventListener("click", async () => {
+  if (!results.length) return;
 
-  viewer.hidden = true;
-  $("cadViewerSection").hidden = false;
+  resultIndex =
+    (resultIndex - 1 + results.length) % results.length;
 
-  const cadCanvas = $("cadCanvas");
+  await showResult();
+});
 
-  if (cadViewer) {
-    cadViewer.destroy();
-    cadViewer = null;
-  }
+// DOWNLOAD
 
-  cadCanvas.width = Math.max(
-    600,
-    Math.floor(cadCanvas.clientWidth * devicePixelRatio)
-  );
+$("downloadBtn").addEventListener("click", () => {
+  if (!selectedFile) return;
 
-  cadCanvas.height = Math.max(
-    400,
-    Math.floor(cadCanvas.clientHeight * devicePixelRatio)
-  );
+  const url = URL.createObjectURL(selectedFile);
+  const link = document.createElement("a");
 
-  cadViewer = new CadViewer(cadCanvas, {
-    theme: "dark",
-    initialTool: "pan",
-    formatConverters: [dwgConverter]
+  link.href = url;
+  link.download = selectedFile.name;
+  link.click();
+
+  setTimeout(() => URL.revokeObjectURL(url), 3000);
+});
+
+// TWO FINGER PINCH ZOOM
+
+let pointers = new Map();
+let startDistance = 0;
+let startZoom = 1;
+
+function distance(a, b) {
+  return Math.hypot(a.x - b.x, a.y - b.y);
+}
+
+viewer.addEventListener("pointerdown", event => {
+  if (event.pointerType !== "touch") return;
+
+  pointers.set(event.pointerId, {
+    x: event.clientX,
+    y: event.clientY
   });
 
-  $("cadStatus").textContent = "Opening " + file.name;
+  if (pointers.size === 2) {
+    const pts = [...pointers.values()];
+    startDistance = distance(pts[0], pts[1]);
+    startZoom = zoom;
+  }
+});
 
-  await cadViewer.loadFile(file);
-  cadViewer.fitToView();
+viewer.addEventListener("pointermove", event => {
+  if (!pointers.has(event.pointerId)) return;
 
-  $("fitCADBtn").disabled = false;
-  $("downloadBtn").disabled = true;
+  pointers.set(event.pointerId, {
+    x: event.clientX,
+    y: event.clientY
+  });
 
-  setStatus("CAD Viewer");
+  if (pointers.size !== 2 || !startDistance) return;
 
-  $("cadStatus").textContent =
-    file.name + " opened successfully.";
-}
+  event.preventDefault();
 
-// Pinch zoom: two fingers.
+  const pts = [...pointers.values()];
 
-let touchStartDistance = 0;
-let touchStartZoom = 1;
-let pinchActive = false;
-
-function getDistance(touches) {
-  return Math.hypot(
-    touches[0].clientX - touches[1].clientX,
-    touches[0].clientY - touches[1].clientY
+  const nextZoom = Math.max(
+    0.5,
+    Math.min(5,
+      startZoom * distance(pts[0], pts[1]) / startDistance
+    )
   );
-}
 
-viewer.addEventListener("touchstart", e => {
-  if (e.touches.length === 2) {
-    pinchActive = true;
-    touchStartDistance = getDistance(e.touches);
-    touchStartZoom = zoom;
-  }
-}, { passive: true });
+  container.style.transformOrigin = "top center";
+  container.style.transform = `scale(${nextZoom / zoom})`;
+  container.dataset.nextZoom = String(nextZoom);
+});
 
-viewer.addEventListener("touchmove", e => {
-  if (!pinchActive || e.touches.length !== 2) return;
+function finishPinch(event) {
+  if (!pointers.has(event.pointerId)) return;
 
-  e.preventDefault();
+  pointers.delete(event.pointerId);
 
-  const ratio = getDistance(e.touches) / touchStartDistance;
+  if (pointers.size < 2 && startDistance) {
+    const nextZoom = Number(container.dataset.nextZoom);
 
-  zoom = Math.max(0.5, Math.min(5, touchStartZoom * ratio));
+    if (nextZoom) zoom = nextZoom;
 
-  const container = $("pageContainer");
-  container.style.transform = `scale(${zoom / touchStartZoom})`;
-}, { passive: false });
+    container.style.transform = "none";
+    startDistance = 0;
 
-viewer.addEventListener("touchend", e => {
-  if (e.touches.length < 2 && pinchActive) {
-    pinchActive = false;
-    $("pageContainer").style.transform = "none";
-    renderPage().catch(showError);
-  }
-}, { passive: true });
-
-// STARTUP
-
-async function start() {
-  try {
-    $("errorStatus").textContent = "";
-    setStatus("PDF MASTER PRO Ready");
-    console.log("PDF MASTER PRO buttons initialized.");
-  } catch (error) {
-    showError(error);
+    renderPage();
   }
 }
 
-start();
+viewer.addEventListener("pointerup", finishPinch);
+viewer.addEventListener("pointercancel", finishPinch);
+
+// CAD FILE PICKER
+
+$("openCADBtn").addEventListener("click", () => {
+  $("cadFileInput").click();
+});
+
+$("cadFileInput").addEventListener("change", event => {
+  const file = event.target.files?.[0];
+  if (!file) return;
+
+  const extension = file.name.split(".").pop().toLowerCase();
+
+  if (extension === "dxf") {
+    $("cadStatus").textContent =
+      "DXF selected. A DXF parser and drawing engine must be installed.";
+  } else if (extension === "dwg") {
+    $("cadStatus").textContent =
+      "DWG selected. A compatible DWG conversion engine is required.";
+  } else {
+    $("cadStatus").textContent = "Unsupported CAD file.";
+  }
+
+  $("cadViewerSection").hidden = false;
+  viewer.hidden = true;
+
+  event.target.value = "";
+});
+
+// START
+
+status("PDF MASTER PRO Ready");
+console.log("PDF MASTER PRO started.");

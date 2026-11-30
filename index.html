@@ -3,18 +3,20 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#102b50">
   <title>PDF MASTER PRO</title>
 </head>
 <body>
+
 <header class="topbar">
   <h2>PDF MASTER PRO</h2>
   <button id="openBtn">Open PDF</button>
   <button id="openCADBtn">Open DWG / DXF</button>
-  <button id="downloadBtn" disabled>Download PDF</button>
-  <input id="fileInput" type="file" accept=".pdf,application/pdf" hidden>
-  <input id="cadFileInput" type="file" accept=".dwg,.dxf" hidden>
+  <input id="fileInput" type="file"
+    accept=".pdf,application/pdf" hidden>
+  <input id="cadFileInput" type="file"
+    accept=".dwg,.dxf" hidden>
 </header>
 
 <main>
@@ -25,14 +27,14 @@
     <button id="nextMatchBtn">Next Match</button>
     <button id="prevBtn">Previous Page</button>
     <button id="nextBtn">Next Page</button>
-    <button id="fitCADBtn" disabled>Fit CAD</button>
+    <button id="downloadBtn" disabled>Download PDF</button>
+    <span id="pageStatus">Ready</span>
   </div>
 
-  <div id="pageStatus">Ready</div>
   <div id="searchStatus"></div>
-  <div id="errorStatus"></div>
+  <div id="errorStatus" role="status"></div>
 
-  <section id="pdfViewer">
+  <section id="viewer">
     <div id="pageContainer">
       <canvas id="pdfCanvas"></canvas>
       <div id="highlightLayer"></div>
@@ -40,11 +42,12 @@
   </section>
 
   <section id="cadViewerSection" hidden>
-    <div id="cadStatus">CAD Viewer Ready</div>
+    <h3>CAD Viewer</h3>
+    <div id="cadStatus">Select a CAD file.</div>
     <canvas id="cadCanvas"></canvas>
   </section>
 </main>
 
-<script type="module" src="/src/main.js"></script>
+<script type="module" src="./src/main.js"></script>
 </body>
 </html>

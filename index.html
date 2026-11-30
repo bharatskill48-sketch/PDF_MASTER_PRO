@@ -267,5 +267,21 @@
 
   <script type="module" src="./src/main.js"></script>
 
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  const status = document.getElementById("pageStatus");
+
+  document.querySelectorAll("button").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      status.textContent = "CLICK OK: " + btn.textContent.trim();
+    });
+  });
+
+  status.textContent = "BUTTON TEST READY";
+});
+</script>
+</body>
+</html>
+
 </body>
 </html>

@@ -5,12 +5,16 @@ import "./style.css";
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = workerUrl;
 
+// =====================================
+// PDF MASTER PRO
+// Android + Mobile + Desktop
+// =====================================
+
 const $ = id => document.getElementById(id);
 
 const canvas = $("pdfCanvas");
 const viewer = $("viewer");
 const container = $("pageContainer");
-const highlightLayer = $("highlightLayer");
 const ctx = canvas?.getContext("2d", { alpha: false });
 
 let pdf = null;
@@ -18,148 +22,190 @@ let file = null;
 let pageNumber = 1;
 let zoom = 1;
 let fitMode = "page";
+
 let renderTask = null;
 let renderVersion = 0;
 let renderQueue = Promise.resolve();
-let query = "";
+
 let matches = [];
 let matchIndex = 0;
+let query = "";
+
 let resizeTimer;
 
 const MIN_ZOOM = 0.5;
 const MAX_ZOOM = 8;
-const MAX_DPR = 3;
-const MAX_PIXELS = 16000000;
+const MAX_DPR = 2.5;
+const MAX_PIXELS = 12000000;
 
-function status(text) {
-  if ($("pageStatus")) $("pageStatus").textContent = text;
+// =====================================
+// STATUS
+// =====================================
+
+function status(message) {
+  const el = $("status") || $("pageStatus");
+
+  if (el) el.textContent = message;
 }
 
-function showError(err) {
-  console.error("PDF MASTER PRO:", err);
+function errorMessage(error) {
+  console.error("PDF MASTER PRO:", error);
 
-  if ($("errorStatus")) {
-    $("errorStatus").textContent =
-      err?.message || String(err);
+  const el = $("errorStatus");
+
+  if (el) {
+    el.textContent = error?.message || String(error);
   }
+
+  status("Error: " + (error?.message || "Unknown error"));
 }
 
 function clearError() {
-  if ($("errorStatus")) $("errorStatus").textContent = "";
+  const el = $("errorStatus");
+
+  if (el) el.textContent = "";
 }
 
-function showViewer() {
-  viewer.hidden = false;
+// =====================================
+// FILE OPENING
+// =====================================
 
-  if ($("cadViewerSection")) {
-    $("cadViewerSection").hidden = true;
-  }
+const fileInput = $("fileInput");
 
-  document.body.classList.add("pdf-fullscreen");
+if (fileInput) {
+  fileInput.addEventListener("change", async event => {
+
+    const selected = event.target.files?.[0];
+
+    if (!selected) return;
+
+    try {
+      clearError();
+
+      status("Checking PDF file...");
+
+      const name = selected.name.toLowerCase();
+
+      if (!name.endsWith(".pdf")) {
+        throw new Error("Please select a PDF file.");
+      }
+
+      if (selected.size === 0) {
+        throw new Error("Selected file is empty.");
+      }
+
+      status("Reading PDF...");
+
+      const buffer = await selected.arrayBuffer();
+
+      const data = new Uint8Array(buffer);
+
+      // Check PDF file signature
+      const signature = new TextDecoder().decode(
+        data.slice(0, 1024)
+      );
+
+      if (!signature.includes("%PDF-")) {
+        throw new Error("Invalid PDF file. Please choose a valid PDF.");
+      }
+
+      status("Opening PDF...");
+
+      const loadingTask = pdfjsLib.getDocument({
+        data,
+        useSystemFonts: true,
+        isEvalSupported: false,
+        stopAtErrors: true
+      });
+
+      const newPdf = await loadingTask.promise;
+
+      const oldPdf = pdf;
+
+      // Cancel previous rendering
+      renderVersion++;
+
+      if (renderTask) {
+        try {
+          renderTask.cancel();
+        } catch {}
+      }
+
+      await renderQueue.catch(() => {});
+
+      pdf = newPdf;
+      file = selected;
+
+      pageNumber = 1;
+      zoom = 1;
+      fitMode = "page";
+
+      matches = [];
+      matchIndex = 0;
+      query = "";
+
+      if ($("searchInput")) {
+        $("searchInput").value = "";
+      }
+
+      if ($("searchStatus")) {
+        $("searchStatus").textContent = "";
+      }
+
+      if (oldPdf) {
+        try {
+          await oldPdf.destroy();
+        } catch {}
+      }
+
+      viewer.hidden = false;
+
+      document.body.classList.add("pdf-fullscreen");
+
+      // Wait for viewer layout
+      await new Promise(resolve =>
+        requestAnimationFrame(resolve)
+      );
+
+      await renderPage();
+
+      status(
+        `PDF Ready | ${pdf.numPages} Pages`
+      );
+
+    } catch (error) {
+
+      errorMessage(error);
+
+      status("PDF Opening Failed");
+
+    } finally {
+
+      // Allow selecting the same PDF again
+      event.target.value = "";
+
+    }
+
+  });
 }
 
-function distance(touches) {
-  return Math.hypot(
-    touches[0].clientX - touches[1].clientX,
-    touches[0].clientY - touches[1].clientY
-  );
-}
-
-// OPEN PDF
-
-$("openBtn")?.addEventListener("click", () => {
-  $("fileInput")?.click();
-});
-
-$("fileInput")?.addEventListener("change", async e => {
-  const selected = e.target.files?.[0];
-  if (!selected) return;
-
-  if (
-    selected.type !== "application/pdf" &&
-    !selected.name.toLowerCase().endsWith(".pdf")
-  ) {
-    showError(new Error("Please select a valid PDF."));
-    e.target.value = "";
-    return;
-  }
-
-  try {
-    clearError();
-    status("Opening PDF...");
-
-    const data = new Uint8Array(
-      await selected.arrayBuffer()
-    );
-
-    const loadingTask = pdfjsLib.getDocument({
-      data,
-      useSystemFonts: true,
-      isEvalSupported: false
-    });
-
-    const newPdf = await loadingTask.promise;
-
-    const oldPdf = pdf;
-
-    renderVersion++;
-
-    if (renderTask) {
-      try {
-        renderTask.cancel();
-      } catch {}
-    }
-
-    await renderQueue.catch(() => {});
-
-    pdf = newPdf;
-    file = selected;
-    pageNumber = 1;
-    zoom = 1;
-    fitMode = "page";
-    query = "";
-    matches = [];
-    matchIndex = 0;
-
-    if ($("searchInput")) {
-      $("searchInput").value = "";
-    }
-
-    if ($("searchStatus")) {
-      $("searchStatus").textContent = "";
-    }
-
-    highlightLayer?.replaceChildren();
-
-    showViewer();
-
-    if (oldPdf) {
-      try {
-        await oldPdf.destroy();
-      } catch {}
-    }
-
-    await new Promise(resolve =>
-      requestAnimationFrame(resolve)
-    );
-
-    await renderPage();
-
-  } catch (err) {
-    showError(err);
-    status("PDF Open Failed");
-  }
-
-  e.target.value = "";
-});
-
-// FIT PAGE
+// =====================================
+// VIEWER SIZE
+// =====================================
 
 function getFitScale(page) {
+
   const base = page.getViewport({ scale: 1 });
 
-  const width = Math.max(100, viewer.clientWidth - 20);
-  const height = Math.max(100, viewer.clientHeight - 20);
+  const width = Math.max(
+    100,
+    viewer.clientWidth - 20
+  );
+
+  const height = Math.max(
+    100,
+    viewer.clientHeight - 20
+  );
 
   if (fitMode === "width") {
     return width / base.width;
@@ -171,9 +217,12 @@ function getFitScale(page) {
   );
 }
 
-// RENDER PDF
+// =====================================
+// PDF RENDER ENGINE
+// =====================================
 
 function renderPage() {
+
   if (!pdf || !canvas || !ctx) {
     return Promise.resolve();
   }
@@ -187,77 +236,95 @@ function renderPage() {
   }
 
   const job = async () => {
-    if (version !== renderVersion || !pdf) return;
+
+    if (version !== renderVersion || !pdf) {
+      return;
+    }
 
     const activePdf = pdf;
 
     try {
-      status("Rendering page...");
+
+      status("Rendering PDF...");
 
       const page = await activePdf.getPage(pageNumber);
 
       if (
         version !== renderVersion ||
         activePdf !== pdf
-      ) return;
+      ) {
+        return;
+      }
 
-      const scale = getFitScale(page) * zoom;
-      const viewport = page.getViewport({ scale });
+      const fitScale = getFitScale(page);
+
+      const scale = fitScale * zoom;
+
+      const viewport = page.getViewport({
+        scale
+      });
 
       let dpr = Math.min(
         window.devicePixelRatio || 1,
         MAX_DPR
       );
 
-      const totalPixels =
+      const pixels =
         viewport.width *
         viewport.height *
         dpr *
         dpr;
 
-      if (totalPixels > MAX_PIXELS) {
-        dpr *= Math.sqrt(MAX_PIXELS / totalPixels);
+      if (pixels > MAX_PIXELS) {
+        dpr *= Math.sqrt(MAX_PIXELS / pixels);
       }
 
-      const pixelWidth = Math.max(
+      const width = Math.max(
         1,
         Math.floor(viewport.width * dpr)
       );
 
-      const pixelHeight = Math.max(
+      const height = Math.max(
         1,
         Math.floor(viewport.height * dpr)
       );
 
-      canvas.width = pixelWidth;
-      canvas.height = pixelHeight;
+      // Canvas resolution
+      canvas.width = width;
+      canvas.height = height;
 
-      canvas.style.width = `${viewport.width}px`;
-      canvas.style.height = `${viewport.height}px`;
+      // Actual display size
+      canvas.style.width =
+        viewport.width + "px";
 
-      container.style.width = `${viewport.width}px`;
-      container.style.height = `${viewport.height}px`;
+      canvas.style.height =
+        viewport.height + "px";
 
-      if (highlightLayer) {
-        highlightLayer.style.width = `${viewport.width}px`;
-        highlightLayer.style.height = `${viewport.height}px`;
-        highlightLayer.replaceChildren();
-      }
+      container.style.width =
+        viewport.width + "px";
 
-      // IMPORTANT: Reset canvas transform.
-      // PDF.js receives the device-pixel scaling separately.
+      container.style.height =
+        viewport.height + "px";
 
+      // Clear canvas
       ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.fillStyle = "#ffffff";
-      ctx.fillRect(0, 0, pixelWidth, pixelHeight);
 
+      ctx.fillStyle = "#ffffff";
+
+      ctx.fillRect(0, 0, width, height);
+
+      // PDF.js rendering
       const task = page.render({
         canvasContext: ctx,
-        viewport,
-        transform: dpr !== 1
-          ? [dpr, 0, 0, dpr, 0, 0]
-          : null,
-        background: "rgb(255,255,255)"
+        viewport: viewport,
+
+        transform: [
+          dpr, 0,
+          0, dpr,
+          0, 0
+        ],
+
+        background: "#ffffff"
       });
 
       renderTask = task;
@@ -267,7 +334,9 @@ function renderPage() {
       if (
         version !== renderVersion ||
         activePdf !== pdf
-      ) return;
+      ) {
+        return;
+      }
 
       renderTask = null;
 
@@ -275,20 +344,23 @@ function renderPage() {
         `Page ${pageNumber} / ${activePdf.numPages} | ${Math.round(zoom * 100)}%`
       );
 
-      await highlight(page, viewport, version);
-
       page.cleanup();
 
-    } catch (err) {
+    } catch (error) {
+
       if (
-        err?.name !== "RenderingCancelledException" &&
+        error?.name !== "RenderingCancelledException" &&
         version === renderVersion
       ) {
+
         renderTask = null;
-        showError(err);
-        status("Rendering Failed");
+
+        errorMessage(error);
+
       }
+
     }
+
   };
 
   renderQueue = renderQueue.then(job, job);
@@ -296,76 +368,62 @@ function renderPage() {
   return renderQueue;
 }
 
-// SEARCH HIGHLIGHT
-
-async function highlight(page, viewport, version) {
-  if (!highlightLayer || !query) return;
-
-  const content = await page.getTextContent();
-
-  if (version !== renderVersion) return;
-
-  const fragment = document.createDocumentFragment();
-
-  for (const item of content.items) {
-    if (
-      !item.str ||
-      !item.str.toLowerCase().includes(query)
-    ) continue;
-
-    const transform = pdfjsLib.Util.transform(
-      viewport.transform,
-      item.transform
-    );
-
-    const height = Math.hypot(
-      transform[2],
-      transform[3]
-    );
-
-    const mark = document.createElement("div");
-
-    mark.className = "search-highlight";
-    mark.style.left = `${transform[4]}px`;
-    mark.style.top = `${transform[5] - height}px`;
-    mark.style.width =
-      `${Math.abs(item.width * viewport.scale)}px`;
-    mark.style.height = `${height}px`;
-
-    fragment.appendChild(mark);
-  }
-
-  if (version === renderVersion) {
-    highlightLayer.replaceChildren(fragment);
-  }
-}
-
+// =====================================
 // PAGE NAVIGATION
+// =====================================
 
 $("nextBtn")?.addEventListener("click", () => {
-  if (!pdf || pageNumber >= pdf.numPages) return;
+
+  if (!pdf) {
+    status("Open a PDF first.");
+    return;
+  }
+
+  if (pageNumber >= pdf.numPages) {
+    status("Last page reached.");
+    return;
+  }
 
   pageNumber++;
+
   viewer.scrollTop = 0;
   viewer.scrollLeft = 0;
 
   renderPage();
+
 });
 
 $("prevBtn")?.addEventListener("click", () => {
-  if (!pdf || pageNumber <= 1) return;
+
+  if (!pdf) {
+    status("Open a PDF first.");
+    return;
+  }
+
+  if (pageNumber <= 1) {
+    status("First page reached.");
+    return;
+  }
 
   pageNumber--;
+
   viewer.scrollTop = 0;
   viewer.scrollLeft = 0;
 
   renderPage();
+
 });
 
-// ZOOM
+// =====================================
+// ZOOM CONTROLS
+// =====================================
 
 function setZoom(value) {
-  if (!pdf) return;
+
+  if (!pdf) {
+    status("Open a PDF first.");
+    return;
+  }
 
   zoom = Math.max(
     MIN_ZOOM,
@@ -375,6 +433,7 @@ function setZoom(value) {
   fitMode = "page";
 
   renderPage();
+
 }
 
 $("zoomInBtn")?.addEventListener("click", () => {
@@ -386,29 +445,60 @@ $("zoomOutBtn")?.addEventListener("click", () => {
 });
 
 $("fitPageBtn")?.addEventListener("click", () => {
+
+  if (!pdf) return;
+
   zoom = 1;
   fitMode = "page";
+
+  viewer.scrollTop = 0;
+  viewer.scrollLeft = 0;
+
   renderPage();
+
 });
 
 $("fitWidthBtn")?.addEventListener("click", () => {
+
+  if (!pdf) return;
+
   zoom = 1;
   fitMode = "width";
+
+  viewer.scrollTop = 0;
+  viewer.scrollLeft = 0;
+
   renderPage();
+
 });
 
-// PINCH ZOOM
+// =====================================
+// TWO FINGER PINCH ZOOM
+// =====================================
+
+function touchDistance(touches) {
+
+  return Math.hypot(
+    touches[0].clientX - touches[1].clientX,
+    touches[0].clientY - touches[1].clientY
+  );
+
+}
 
 let pinchStart = 0;
 let pinchZoom = 1;
 let pinchCurrent = 1;
 let pinchActive = false;
 
-viewer?.addEventListener("touchstart", e => {
-  if (e.touches.length === 2 && pdf) {
-    pinchStart = distance(e.touches);
+viewer?.addEventListener("touchstart", event => {
+
+  if (event.touches.length === 2 && pdf) {
+
+    pinchStart = touchDistance(event.touches);
+
     pinchZoom = zoom;
     pinchCurrent = zoom;
+
     pinchActive = true;
 
     if (renderTask) {
@@ -416,218 +506,299 @@ viewer?.addEventListener("touchstart", e => {
         renderTask.cancel();
       } catch {}
     }
+
   }
+
 }, { passive: true });
 
-viewer?.addEventListener("touchmove", e => {
+viewer?.addEventListener("touchmove", event => {
+
   if (
     !pinchActive ||
-    e.touches.length !== 2 ||
+    event.touches.length !== 2 ||
     !pinchStart
-  ) return;
+  ) {
+    return;
+  }
 
-  e.preventDefault();
+  event.preventDefault();
 
   pinchCurrent = Math.max(
     MIN_ZOOM,
     Math.min(
       MAX_ZOOM,
-      pinchZoom * distance(e.touches) / pinchStart
+      pinchZoom *
+      touchDistance(event.touches) /
+      pinchStart
     )
   );
 
   container.style.transformOrigin = "top left";
+
   container.style.transform =
     `scale(${pinchCurrent / zoom})`;
 
 }, { passive: false });
 
 function finishPinch() {
+
   if (!pinchActive) return;
 
   zoom = pinchCurrent;
+
   pinchActive = false;
   pinchStart = 0;
 
   container.style.transform = "none";
 
   renderPage();
+
 }
 
-viewer?.addEventListener("touchend", e => {
-  if (pinchActive && e.touches.length < 2) {
+viewer?.addEventListener("touchend", event => {
+
+  if (
+    pinchActive &&
+    event.touches.length < 2
+  ) {
     finishPinch();
   }
+
 }, { passive: true });
 
-viewer?.addEventListener("touchcancel", finishPinch);
+viewer?.addEventListener(
+  "touchcancel",
+  finishPinch
+);
 
-// DOUBLE TAP
+// =====================================
+// DOUBLE TAP ZOOM
+// =====================================
 
 let lastTap = 0;
 
-viewer?.addEventListener("touchend", e => {
+viewer?.addEventListener("touchend", event => {
+
   if (
-    e.changedTouches.length !== 1 ||
+    event.changedTouches.length !== 1 ||
     pinchActive ||
     !pdf
-  ) return;
+  ) {
+    return;
+  }
 
   const now = Date.now();
 
   if (now - lastTap < 280) {
+
     setZoom(zoom > 1 ? 1 : 2);
+
   }
 
   lastTap = now;
+
 }, { passive: true });
 
-// SEARCH
+// =====================================
+// PDF TEXT SEARCH
+// =====================================
 
 $("searchBtn")?.addEventListener("click", async () => {
+
   if (!pdf) {
-    status("Open PDF first");
+    status("Open PDF first.");
     return;
   }
 
-  query =
-    $("searchInput")?.value.trim().toLowerCase() || "";
+  query = (
+    $("searchInput")?.value || ""
+  ).trim().toLowerCase();
 
-  if (!query) return;
+  if (!query) {
+    status("Enter search text.");
+    return;
+  }
+
+  const activePdf = pdf;
 
   matches = [];
   matchIndex = 0;
 
-  const activePdf = pdf;
-
   $("searchBtn").disabled = true;
-  status("Searching...");
+
+  status("Searching PDF...");
 
   try {
+
     for (
       let i = 1;
       i <= activePdf.numPages;
       i++
     ) {
+
       if (activePdf !== pdf) return;
 
       const page = await activePdf.getPage(i);
+
       const content = await page.getTextContent();
 
-      if (
-        content.items.some(item =>
-          item.str?.toLowerCase().includes(query)
-        )
-      ) {
+      const found = content.items.some(item =>
+        item.str?.toLowerCase().includes(query)
+      );
+
+      if (found) {
         matches.push(i);
       }
 
       page.cleanup();
+
     }
 
     if (!matches.length) {
-      $("searchStatus").textContent = "No results found";
-      highlightLayer?.replaceChildren();
-      status("No matching text");
+
+      $("searchStatus").textContent =
+        "No results found.";
+
+      status("No matching text.");
+
       return;
+
     }
 
     await showMatch();
 
-  } catch (err) {
-    showError(err);
+  } catch (error) {
+
+    errorMessage(error);
+
   } finally {
+
     $("searchBtn").disabled = false;
+
   }
+
 });
 
 async function showMatch() {
+
   if (!matches.length) return;
 
   pageNumber = matches[matchIndex];
 
   await renderPage();
 
-  if ($("searchStatus")) {
-    $("searchStatus").textContent =
-      `Match ${matchIndex + 1} of ${matches.length}`;
-  }
+  $("searchStatus").textContent =
+    `Match ${matchIndex + 1} of ${matches.length}`;
+
 }
 
 $("nextMatchBtn")?.addEventListener("click", async () => {
-  if (!matches.length) return;
 
-  matchIndex = (matchIndex + 1) % matches.length;
-  await showMatch();
-});
-
-$("previousMatchBtn")?.addEventListener("click", async () => {
   if (!matches.length) return;
 
   matchIndex =
-    (matchIndex - 1 + matches.length) % matches.length;
+    (matchIndex + 1) % matches.length;
 
   await showMatch();
+
 });
 
-// DOWNLOAD ORIGINAL PDF
+$("previousMatchBtn")?.addEventListener("click", async () => {
+
+  if (!matches.length) return;
+
+  matchIndex =
+    (matchIndex - 1 + matches.length) %
+    matches.length;
+
+  await showMatch();
+
+});
+
+// =====================================
+// DOWNLOAD PDF
+// =====================================
 
 $("downloadBtn")?.addEventListener("click", () => {
+
   if (!file) {
-    status("Open PDF first");
+    status("Open a PDF first.");
     return;
   }
 
   const url = URL.createObjectURL(file);
+
   const link = document.createElement("a");
 
   link.href = url;
   link.download = file.name;
 
   document.body.appendChild(link);
+
   link.click();
+
   link.remove();
 
-  setTimeout(() => URL.revokeObjectURL(url), 3000);
+  setTimeout(() => {
+    URL.revokeObjectURL(url);
+  }, 5000);
+
 });
 
-// CAD FILE SELECT
+// =====================================
+// OPTIONAL CAD FILE SELECT
+// =====================================
 
 $("openCADBtn")?.addEventListener("click", () => {
   $("cadFileInput")?.click();
 });
 
-$("cadFileInput")?.addEventListener("change", e => {
-  const selected = e.target.files?.[0];
+$("cadFileInput")?.addEventListener("change", event => {
+
+  const selected = event.target.files?.[0];
+
   if (!selected) return;
 
-  viewer.hidden = true;
-  document.body.classList.remove("pdf-fullscreen");
+  const cadSection = $("cadViewerSection");
 
-  if ($("cadViewerSection")) {
-    $("cadViewerSection").hidden = false;
-  }
+  if (cadSection) {
 
-  if ($("cadStatus")) {
+    viewer.hidden = true;
+    cadSection.hidden = false;
+
     $("cadStatus").textContent =
       `${selected.name} selected. CAD rendering engine is required to display this file.`;
+
   }
 
-  e.target.value = "";
+  event.target.value = "";
+
 });
 
-// WINDOW RESIZE
+// =====================================
+// SCREEN RESIZE
+// =====================================
 
 window.addEventListener("resize", () => {
+
   if (!pdf) return;
 
   clearTimeout(resizeTimer);
 
   resizeTimer = setTimeout(() => {
+
     renderPage();
-  }, 250);
+
+  }, 300);
+
 });
+
+// =====================================
+// INITIALIZE
+// =====================================
 
 status("PDF MASTER PRO Ready");
 
-console.log("PDF MASTER PRO - Viewer initialized");
+console.log(
+  "PDF MASTER PRO initialized successfully."
+);

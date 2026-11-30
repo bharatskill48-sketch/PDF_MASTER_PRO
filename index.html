@@ -3,41 +3,48 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
   <meta name="theme-color" content="#102b50">
   <title>PDF MASTER PRO</title>
 </head>
 <body>
-
 <header class="topbar">
   <h2>PDF MASTER PRO</h2>
   <button id="openBtn">Open PDF</button>
-  <button id="downloadBtn" disabled>Download</button>
+  <button id="openCADBtn">Open DWG / DXF</button>
+  <button id="downloadBtn" disabled>Download PDF</button>
   <input id="fileInput" type="file" accept=".pdf,application/pdf" hidden>
+  <input id="cadFileInput" type="file" accept=".dwg,.dxf" hidden>
 </header>
 
 <main>
-  <section class="toolbar">
+  <div class="toolbar">
     <input id="searchInput" placeholder="Search PDF text">
     <button id="searchBtn">Search</button>
     <button id="previousMatchBtn">Previous Match</button>
     <button id="nextMatchBtn">Next Match</button>
     <button id="prevBtn">Previous Page</button>
     <button id="nextBtn">Next Page</button>
-    <span id="pageStatus">Ready</span>
-  </section>
+    <button id="fitCADBtn" disabled>Fit CAD</button>
+  </div>
 
-  <div id="searchStatus" aria-live="polite"></div>
-  <div id="errorStatus" role="status"></div>
+  <div id="pageStatus">Ready</div>
+  <div id="searchStatus"></div>
+  <div id="errorStatus"></div>
 
-  <section id="viewer">
+  <section id="pdfViewer">
     <div id="pageContainer">
       <canvas id="pdfCanvas"></canvas>
       <div id="highlightLayer"></div>
     </div>
   </section>
+
+  <section id="cadViewerSection" hidden>
+    <div id="cadStatus">CAD Viewer Ready</div>
+    <canvas id="cadCanvas"></canvas>
+  </section>
 </main>
 
-<script type="module" src="/src/main.js"></script>
+<script type="module" src="./src/main.js"></script>
 </body>
 </html>

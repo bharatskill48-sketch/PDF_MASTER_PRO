@@ -212,9 +212,21 @@
     </section>
 
   </main>
+<script>
+window.addEventListener("error", function(e) {
+  const box = document.getElementById("errorStatus");
+  if (box) box.textContent = "JavaScript Error: " + e.message;
+});
 
-  <!-- IMPORTANT: Relative path for GitHub Pages -->
+window.addEventListener("unhandledrejection", function(e) {
+  const box = document.getElementById("errorStatus");
+  if (box) box.textContent = "Loading Error: " + e.reason;
+});
+</script>
+
 <script type="module" src="./src/main.js"></script>
+  <!-- IMPORTANT: Relative path for GitHub Pages -->
+  <script type="module" src="./src/main.js"></script>
 
 </body>
 </html>

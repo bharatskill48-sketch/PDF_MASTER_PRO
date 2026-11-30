@@ -1,4 +1,10 @@
+window.addEventListener("error", event => {
+  alert("JavaScript Error: " + event.message);
+});
 
+window.addEventListener("unhandledrejection", event => {
+  alert("JavaScript Error: " + event.reason);
+});
 import * as pdfjsLib from "pdfjs-dist";
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 

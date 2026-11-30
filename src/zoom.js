@@ -1,61 +1,89 @@
 
 export function setupPinchZoom(viewer, canvas, onZoom) {
+  let zoom = 1;
+  let startZoom = 1;
   let startDistance = 0;
-  let startScale = 1;
-  let scale = 1;
-  let pendingFrame = null;
+  let frame = 0;
+  let pendingZoom = 1;
+  let active = false;
 
-  const minZoom = 0.35;
-  const maxZoom = 4;
+  const container = canvas.parentElement;
 
-  function distance(touches) {
+  const MIN_ZOOM = 0.5;
+  const MAX_ZOOM = 5;
+
+  function getDistance(touches) {
     const dx = touches[0].clientX - touches[1].clientX;
     const dy = touches[0].clientY - touches[1].clientY;
     return Math.hypot(dx, dy);
   }
 
-  viewer.addEventListener("touchstart", event => {
-    if (event.touches.length === 2) {
-      startDistance = distance(event.touches);
-      startScale = scale;
-    }
-  }, { passive: true });
+  viewer.style.touchAction = "pan-x pan-y";
 
-  viewer.addEventListener("touchmove", event => {
-    if (event.touches.length !== 2 || !startDistance) return;
+  viewer.addEventListener("touchstart", event => {
+    if (event.touches.length !== 2) return;
 
     event.preventDefault();
 
-    scale = Math.max(
-      minZoom,
-      Math.min(
-        maxZoom,
-        startScale * distance(event.touches) / startDistance
-      )
+    active = true;
+    startDistance = getDistance(event.touches);
+    startZoom = zoom;
+
+    container.style.transformOrigin = "center center";
+    container.style.willChange = "transform";
+    container.style.transition = "none";
+  }, { passive: false });
+
+  viewer.addEventListener("touchmove", event => {
+    if (!active || event.touches.length !== 2) return;
+
+    event.preventDefault();
+
+    const ratio = getDistance(event.touches) / startDistance;
+
+    pendingZoom = Math.max(
+      MIN_ZOOM,
+      Math.min(MAX_ZOOM, startZoom * ratio)
     );
 
-    if (pendingFrame !== null) return;
+    if (frame) return;
 
-    pendingFrame = requestAnimationFrame(() => {
-      pendingFrame = null;
-      onZoom(scale);
+    frame = requestAnimationFrame(() => {
+      frame = 0;
+
+      const previewScale = pendingZoom / zoom;
+
+      container.style.transform =
+        `scale3d(${previewScale}, ${previewScale}, 1)`;
     });
   }, { passive: false });
 
   viewer.addEventListener("touchend", event => {
-    if (event.touches.length < 2) {
-      startDistance = 0;
+    if (!active || event.touches.length >= 2) return;
+
+    active = false;
+
+    if (frame) {
+      cancelAnimationFrame(frame);
+      frame = 0;
     }
+
+    zoom = pendingZoom;
+
+    container.style.transform = "none";
+    container.style.willChange = "auto";
+
+    onZoom(zoom);
   }, { passive: true });
 
   return {
     setZoom(value) {
-      scale = Math.max(minZoom, Math.min(maxZoom, value));
-      onZoom(scale);
+      zoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, value));
+      pendingZoom = zoom;
     },
 
     getZoom() {
-      return scale;
+      return zoom;
     }
   };
 }

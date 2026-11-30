@@ -6,6 +6,7 @@ import "./style.css";
 pdfjsLib.GlobalWorkerOptions.workerSrc = workerUrl;
 
 const $ = id => document.getElementById(id);
+
 const canvas = $("pdfCanvas");
 const ctx = canvas.getContext("2d", { alpha: false });
 const viewer = $("viewer");
@@ -34,7 +35,8 @@ function message(text) {
 
 function errorMessage(error) {
   console.error(error);
-  $("errorStatus").textContent = error.message || String(error);
+  $("errorStatus").textContent =
+    error.message || String(error);
 }
 
 function distance(t) {
@@ -42,6 +44,17 @@ function distance(t) {
     t[0].clientX - t[1].clientX,
     t[0].clientY - t[1].clientY
   );
+}
+
+// FULL SCREEN VIEW
+
+function showPDFViewer() {
+  $("viewer").hidden = false;
+  $("cadViewerSection").hidden = true;
+
+  if (document.documentElement.requestFullscreen) {
+    document.documentElement.requestFullscreen().catch(() => {});
+  }
 }
 
 // OPEN PDF
@@ -56,7 +69,9 @@ $("fileInput").onchange = async e => {
     message("Opening PDF...");
     $("errorStatus").textContent = "";
 
-    const data = new Uint8Array(await selected.arrayBuffer());
+    const data = new Uint8Array(
+      await selected.arrayBuffer()
+    );
 
     const newPdf = await pdfjsLib.getDocument({
       data,
@@ -82,10 +97,14 @@ $("fileInput").onchange = async e => {
     matchIndex = 0;
     query = "";
 
-    $("viewer").hidden = false;
-    $("cadViewerSection").hidden = true;
     $("searchStatus").textContent = "";
     highlightLayer.replaceChildren();
+
+    showPDFViewer();
+
+    await new Promise(resolve =>
+      requestAnimationFrame(resolve)
+    );
 
     await renderPage();
 
@@ -97,7 +116,7 @@ $("fileInput").onchange = async e => {
   e.target.value = "";
 };
 
-// HIGH RESOLUTION RENDER
+// FULL SCREEN FIT + HIGH QUALITY RENDER
 
 function renderPage() {
   const version = ++renderVersion;
@@ -119,9 +138,21 @@ function renderPage() {
 
       const base = page.getViewport({ scale: 1 });
 
-      const availableWidth = Math.max(100, viewer.clientWidth - 20);
+      const availableWidth = Math.max(
+        100,
+        viewer.clientWidth - 12
+      );
 
-      const fit = Math.min(1, availableWidth / base.width);
+      const availableHeight = Math.max(
+        100,
+        viewer.clientHeight - 12
+      );
+
+      // Fit complete PDF page inside mobile screen
+      const fit = Math.min(
+        availableWidth / base.width,
+        availableHeight / base.height
+      );
 
       const scale = fit * zoom;
       const viewport = page.getViewport({ scale });
@@ -131,17 +162,22 @@ function renderPage() {
         MAX_DPR
       );
 
-      const pixels = viewport.width * viewport.height * dpr * dpr;
+      const pixels =
+        viewport.width * viewport.height * dpr * dpr;
 
       if (pixels > MAX_PIXELS) {
         dpr *= Math.sqrt(MAX_PIXELS / pixels);
       }
 
-      const width = Math.max(1, Math.round(viewport.width * dpr));
-      const height = Math.max(1, Math.round(viewport.height * dpr));
+      canvas.width = Math.max(
+        1,
+        Math.round(viewport.width * dpr)
+      );
 
-      canvas.width = width;
-      canvas.height = height;
+      canvas.height = Math.max(
+        1,
+        Math.round(viewport.height * dpr)
+      );
 
       canvas.style.width = viewport.width + "px";
       canvas.style.height = viewport.height + "px";
@@ -166,7 +202,7 @@ function renderPage() {
       renderTask = null;
 
       message(
-        `Page ${pageNumber} / ${activePdf.numPages} | Zoom ${zoom.toFixed(1)}x`
+        `Page ${pageNumber} / ${activePdf.numPages} | ${zoom.toFixed(1)}x`
       );
 
       await highlight(page, viewport);
@@ -192,21 +228,26 @@ async function highlight(page, viewport) {
   const content = await page.getTextContent();
 
   for (const item of content.items) {
-    if (!item.str || !item.str.toLowerCase().includes(query)) continue;
+    if (!item.str ||
+        !item.str.toLowerCase().includes(query)) continue;
 
     const transform = pdfjsLib.Util.transform(
       viewport.transform,
       item.transform
     );
 
-    const height = Math.hypot(transform[2], transform[3]);
+    const height = Math.hypot(
+      transform[2],
+      transform[3]
+    );
 
     const mark = document.createElement("div");
 
     mark.className = "search-highlight";
     mark.style.left = transform[4] + "px";
     mark.style.top = transform[5] - height + "px";
-    mark.style.width = item.width * viewport.scale + "px";
+    mark.style.width =
+      item.width * viewport.scale + "px";
     mark.style.height = height + "px";
 
     highlightLayer.appendChild(mark);
@@ -218,7 +259,13 @@ async function highlight(page, viewport) {
 $("nextBtn").onclick = () => {
   if (!pdf) return;
 
-  pageNumber = Math.min(pdf.numPages, pageNumber + 1);
+  pageNumber = Math.min(
+    pdf.numPages,
+    pageNumber + 1
+  );
+
+  viewer.scrollTop = 0;
+  viewer.scrollLeft = 0;
   renderPage();
 };
 
@@ -226,6 +273,9 @@ $("prevBtn").onclick = () => {
   if (!pdf) return;
 
   pageNumber = Math.max(1, pageNumber - 1);
+
+  viewer.scrollTop = 0;
+  viewer.scrollLeft = 0;
   renderPage();
 };
 
@@ -238,7 +288,6 @@ $("searchBtn").onclick = async () => {
   }
 
   query = $("searchInput").value.trim().toLowerCase();
-
   if (!query) return;
 
   matches = [];
@@ -256,8 +305,8 @@ $("searchBtn").onclick = async () => {
       const page = await activePdf.getPage(i);
       const text = await page.getTextContent();
 
-      if (text.items.some(x =>
-        x.str.toLowerCase().includes(query)
+      if (text.items.some(item =>
+        item.str.toLowerCase().includes(query)
       )) {
         matches.push(i);
       }
@@ -280,7 +329,6 @@ $("searchBtn").onclick = async () => {
 
 async function showMatch() {
   pageNumber = matches[matchIndex];
-
   await renderPage();
 
   $("searchStatus").textContent =
@@ -290,7 +338,9 @@ async function showMatch() {
 $("nextMatchBtn").onclick = async () => {
   if (!matches.length) return;
 
-  matchIndex = (matchIndex + 1) % matches.length;
+  matchIndex =
+    (matchIndex + 1) % matches.length;
+
   await showMatch();
 };
 
@@ -303,7 +353,7 @@ $("previousMatchBtn").onclick = async () => {
   await showMatch();
 };
 
-// DOWNLOAD ORIGINAL PDF
+// DOWNLOAD
 
 $("downloadBtn")?.addEventListener("click", () => {
   if (!file) return;
@@ -318,7 +368,7 @@ $("downloadBtn")?.addEventListener("click", () => {
   setTimeout(() => URL.revokeObjectURL(url), 2000);
 });
 
-// SMOOTH PINCH ZOOM
+// SMOOTH TWO-FINGER PINCH ZOOM
 
 let startDistance = 0;
 let startZoom = 1;
@@ -339,7 +389,9 @@ viewer.addEventListener("touchstart", e => {
 }, { passive: true });
 
 viewer.addEventListener("touchmove", e => {
-  if (e.touches.length !== 2 || !startDistance || !zooming) return;
+  if (!zooming ||
+      e.touches.length !== 2 ||
+      !startDistance) return;
 
   e.preventDefault();
 
@@ -352,34 +404,35 @@ viewer.addEventListener("touchmove", e => {
   );
 
   container.style.transformOrigin = "top left";
-  container.style.transform = `scale(${lastZoom / zoom})`;
+  container.style.transform =
+    `scale(${lastZoom / zoom})`;
 
 }, { passive: false });
 
 viewer.addEventListener("touchend", e => {
-  if (e.touches.length < 2 && zooming) {
+  if (zooming && e.touches.length < 2) {
     zoom = lastZoom;
     zooming = false;
     startDistance = 0;
 
     container.style.transform = "none";
-
     renderPage();
   }
 }, { passive: true });
 
 viewer.addEventListener("touchcancel", () => {
-  if (zooming) {
-    zooming = false;
-    startDistance = 0;
-    container.style.transform = "none";
-    renderPage();
-  }
+  if (!zooming) return;
+
+  zooming = false;
+  startDistance = 0;
+  container.style.transform = "none";
+  renderPage();
 }, { passive: true });
 
-// CAD FILE SELECT
+// CAD FILE SELECTION
 
-$("openCADBtn").onclick = () => $("cadFileInput").click();
+$("openCADBtn").onclick = () =>
+  $("cadFileInput").click();
 
 $("cadFileInput").onchange = e => {
   const cadFile = e.target.files[0];
@@ -389,12 +442,12 @@ $("cadFileInput").onchange = e => {
   $("cadViewerSection").hidden = false;
 
   $("cadStatus").textContent =
-    `${cadFile.name} selected. A compatible CAD rendering engine is required to display this drawing.`;
+    `${cadFile.name} selected. CAD rendering engine is required to display this drawing.`;
 
   e.target.value = "";
 };
 
-// WINDOW RESIZE
+// SCREEN RESIZE
 
 let resizeTimer;
 
@@ -409,4 +462,4 @@ window.addEventListener("resize", () => {
 });
 
 message("PDF MASTER PRO Ready");
-console.log("PDF MASTER PRO High Resolution Ready");
+console.log("PDF MASTER PRO Full Screen Ready");

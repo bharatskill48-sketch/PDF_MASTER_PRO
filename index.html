@@ -2,35 +2,216 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5">
-<title>PDF MASTER PRO</title>
+  <meta charset="UTF-8">
+  <meta name="viewport"
+        content="width=device-width, initial-scale=1, maximum-scale=5, viewport-fit=cover">
+
+  <meta name="theme-color" content="#101820">
+  <meta name="description" content="PDF MASTER PRO - Professional PDF Reader and Viewer">
+
+  <title>PDF MASTER PRO</title>
+
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      min-height: 100%;
+      font-family: Arial, sans-serif;
+      background: #101820;
+      color: white;
+    }
+
+    header {
+      padding: 12px;
+      background: #142b45;
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 9px;
+    }
+
+    header h2 {
+      margin: 0;
+      font-size: 19px;
+      flex: 1;
+    }
+
+    button {
+      padding: 10px 14px;
+      border: 0;
+      border-radius: 7px;
+      background: #1677e8;
+      color: white;
+      font-size: 14px;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    button:active {
+      opacity: .75;
+    }
+
+    button:disabled {
+      opacity: .5;
+      cursor: not-allowed;
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      padding: 10px;
+      background: #1b2735;
+    }
+
+    input {
+      min-width: 0;
+      padding: 10px;
+      border: 1px solid #526477;
+      border-radius: 7px;
+      background: #fff;
+      color: #111;
+      font-size: 15px;
+    }
+
+    #searchInput {
+      flex: 1;
+      width: 140px;
+    }
+
+    #pageStatus,
+    #searchStatus,
+    #errorStatus {
+      padding: 6px 12px;
+      font-size: 13px;
+    }
+
+    #errorStatus {
+      color: #ff7777;
+    }
+
+    #viewer {
+      position: fixed;
+      inset: 0;
+      z-index: 1000;
+      width: 100%;
+      height: 100%;
+      height: 100dvh;
+      overflow: auto;
+      background: #525659;
+      overscroll-behavior: contain;
+      -webkit-overflow-scrolling: touch;
+      touch-action: pan-x pan-y;
+    }
+
+    #viewer[hidden] {
+      display: none !important;
+    }
+
+    #pageContainer {
+      position: relative;
+      margin: 8px auto;
+      background: white;
+      box-shadow: 0 3px 18px rgba(0,0,0,.4);
+    }
+
+    #pdfCanvas {
+      display: block;
+      background: white;
+      max-width: none;
+    }
+
+    #highlightLayer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    .search-highlight {
+      position: absolute;
+      background: rgba(255, 230, 0, .38);
+    }
+
+    #cadViewerSection {
+      padding: 15px;
+      background: white;
+      color: black;
+    }
+
+    #cadCanvas {
+      max-width: 100%;
+    }
+
+    @media(max-width: 600px) {
+      header h2 {
+        width: 100%;
+        flex-basis: 100%;
+      }
+
+      header button {
+        flex: 1;
+      }
+
+      .toolbar button {
+        font-size: 12px;
+        padding: 9px;
+      }
+    }
+  </style>
 </head>
+
 <body>
 
 <header>
   <h2>PDF MASTER PRO</h2>
+
   <button id="openBtn">Open PDF</button>
   <button id="openCADBtn">Open DWG / DXF</button>
-  <input id="fileInput" type="file" accept=".pdf,application/pdf" hidden>
-  <input id="cadFileInput" type="file" accept=".dwg,.dxf" hidden>
+
+  <input id="fileInput"
+         type="file"
+         accept=".pdf,application/pdf"
+         hidden>
+
+  <input id="cadFileInput"
+         type="file"
+         accept=".dwg,.dxf"
+         hidden>
 </header>
 
 <main>
+
   <div class="toolbar">
-    <input id="searchInput" placeholder="Search PDF">
+    <input id="searchInput"
+           type="search"
+           placeholder="Search PDF">
+
     <button id="searchBtn">Search</button>
     <button id="previousMatchBtn">Previous Match</button>
     <button id="nextMatchBtn">Next Match</button>
+
     <button id="prevBtn">Previous Page</button>
     <button id="nextBtn">Next Page</button>
+
+    <button id="zoomOutBtn">− Zoom</button>
+    <button id="zoomInBtn">+ Zoom</button>
+    <button id="fitPageBtn">Fit Page</button>
+    <button id="fitWidthBtn">Fit Width</button>
+
+    <button id="downloadBtn">Download</button>
   </div>
 
-  <div id="pageStatus">Ready</div>
+  <div id="pageStatus">PDF MASTER PRO Ready</div>
   <div id="searchStatus"></div>
   <div id="errorStatus"></div>
 
-  <section id="viewer">
+  <section id="viewer" hidden>
     <div id="pageContainer">
       <canvas id="pdfCanvas"></canvas>
       <div id="highlightLayer"></div>
@@ -42,8 +223,10 @@
     <div id="cadStatus">Select CAD file</div>
     <canvas id="cadCanvas"></canvas>
   </section>
+
 </main>
 
 <script type="module" src="./src/main.js"></script>
+
 </body>
 </html>

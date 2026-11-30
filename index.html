@@ -3,130 +3,41 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
   <meta name="theme-color" content="#102b50">
-  <meta name="description" content="PDF MASTER PRO - PDF, DWG and DXF Viewer">
   <title>PDF MASTER PRO</title>
 </head>
-
 <body>
 
-  <header class="topbar">
-    <h2>PDF MASTER PRO</h2>
+<header class="topbar">
+  <h2>PDF MASTER PRO</h2>
+  <button id="openBtn">Open PDF</button>
+  <button id="downloadBtn" disabled>Download</button>
+  <input id="fileInput" type="file" accept=".pdf,application/pdf" hidden>
+</header>
 
-    <div class="file-buttons">
-      <button id="openBtn" type="button">Open PDF</button>
-      <button id="openCADBtn" type="button">Open DWG / DXF</button>
+<main>
+  <section class="toolbar">
+    <input id="searchInput" placeholder="Search PDF text">
+    <button id="searchBtn">Search</button>
+    <button id="previousMatchBtn">Previous Match</button>
+    <button id="nextMatchBtn">Next Match</button>
+    <button id="prevBtn">Previous Page</button>
+    <button id="nextBtn">Next Page</button>
+    <span id="pageStatus">Ready</span>
+  </section>
+
+  <div id="searchStatus" aria-live="polite"></div>
+  <div id="errorStatus" role="status"></div>
+
+  <section id="viewer">
+    <div id="pageContainer">
+      <canvas id="pdfCanvas"></canvas>
+      <div id="highlightLayer"></div>
     </div>
+  </section>
+</main>
 
-    <input
-      id="fileInput"
-      type="file"
-      accept=".pdf,application/pdf"
-      hidden
-    >
-
-    <input
-      id="cadFileInput"
-      type="file"
-      accept=".dwg,.dxf,application/acad,application/dxf"
-      hidden
-    >
-  </header>
-
-  <main>
-
-    <!-- PDF TOOLBAR -->
-
-    <section id="pdfViewer">
-
-      <div class="toolbar">
-
-        <input
-          id="searchInput"
-          type="search"
-          placeholder="Search PDF text"
-        >
-
-        <button id="searchBtn" type="button">Search</button>
-
-        <button id="previousMatchBtn" type="button">
-          Previous Match
-        </button>
-
-        <button id="nextMatchBtn" type="button">
-          Next Match
-        </button>
-
-        <button id="prevBtn" type="button">
-          Previous Page
-        </button>
-
-        <button id="nextBtn" type="button">
-          Next Page
-        </button>
-
-        <span id="pageStatus">Page 0 / 0</span>
-
-      </div>
-
-      <div
-        id="searchStatus"
-        aria-live="polite">
-      </div>
-
-      <!-- PDF VIEWER -->
-
-      <div id="viewer">
-
-        <div id="pageContainer">
-
-          <canvas id="pdfCanvas"></canvas>
-
-          <div id="highlightLayer"></div>
-
-        </div>
-
-      </div>
-
-    </section>
-
-    <!-- CAD VIEWER -->
-
-    <section id="cadViewerSection" hidden>
-
-      <div class="cad-toolbar">
-
-        <strong id="cadFileName">
-          CAD Viewer
-        </strong>
-
-        <button id="fitCADBtn" type="button">
-          Fit Drawing
-        </button>
-
-      </div>
-
-      <div id="cadStatus" aria-live="polite">
-        Open a DWG or DXF file.
-      </div>
-
-      <div id="cadViewer">
-
-        <canvas id="cadCanvas"></canvas>
-
-      </div>
-
-    </section>
-
-  </main>
-
-  <footer>
-    <p>PDF MASTER PRO</p>
-    <small>PDF • DWG • DXF Viewer</small>
-  </footer>
-
-  <script type="module" src="/src/main.js"></script>
-
+<script type="module" src="/src/main.js"></script>
 </body>
 </html>

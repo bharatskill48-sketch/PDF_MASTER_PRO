@@ -10,6 +10,8 @@
   },
   "dependencies": {
     "pdfjs-dist": "5.4.394",
+    "three": "0.187.0",
+    "dxf-parser": "1.1.2",
     "@cadview/core": "^0.5.0",
     "@cadview/dwg": "^0.2.0",
     "mammoth": "^1.11.0",

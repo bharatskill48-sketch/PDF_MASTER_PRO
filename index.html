@@ -1,143 +1,44 @@
-<!doctype html>
+
+<!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=5,viewport-fit=cover">
-<meta name="theme-color" content="#0b1425">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#101827">
 <title>PDF MASTER PRO</title>
-<style>
-:root{color-scheme:dark;font-family:system-ui,-apple-system,"Segoe UI",Arial,sans-serif;background:#0b1425;color:#eef4ff}
-*{box-sizing:border-box}
-html,body{margin:0;width:100%;height:100%;overflow:hidden}
-body{display:flex;flex-direction:column;background:#0b1425}
-button,input{font:inherit}
-button{border:1px solid #38506e;border-radius:9px;background:#1b2e49;color:#fff;padding:9px 12px;font-weight:650;cursor:pointer;touch-action:manipulation}
-button:active{opacity:.75}
-button:disabled{opacity:.4}
-input{min-width:0;border:1px solid #3a506b;border-radius:9px;background:#101e32;color:#fff;padding:9px 11px}
-header{flex:none;display:flex;align-items:center;gap:9px;flex-wrap:wrap;padding:9px 12px;background:#102541;border-bottom:1px solid #2a3e59}
-header h1{font-size:16px;letter-spacing:.06em;margin:0 auto 0 0}
-header button{font-size:12px}
-#openBtn{background:#286de0;border-color:#286de0}
-#downloadBtn{background:#13865e;border-color:#13865e}
-.toolbar{flex:none;display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:7px 9px;background:#111e31;border-bottom:1px solid #2a3e59}
-.toolbar button{font-size:11px;padding:8px 10px}
-.searchbox{display:flex;gap:5px;flex:1 1 210px;min-width:170px}
-#searchInput{flex:1;width:100%}
-#status,#pageStatus,#searchStatus,#errorStatus{flex:none;padding:5px 9px;font-size:12px;color:#c5d3e7}
-#errorStatus{color:#ff8585}
-#searchStatus{color:#ffdf66}
-#viewer{position:relative;display:block;flex:1;min-height:0;width:100%;overflow:auto;padding:10px;background:#344258;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y}
-#viewer[hidden]{display:none!important}
-#pageContainer{position:relative;display:block;width:max-content;height:max-content;margin:0 auto;background:#fff;line-height:0;transform-origin:top left;box-shadow:0 2px 18px #0008}
-#pdfCanvas{display:block;max-width:none!important;height:auto;background:#fff}
-#highlightLayer{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:hidden}
-#cadViewerSection{flex:1;min-height:0;overflow:auto;padding:12px;background:#26364d}
-#cadFileName{font-size:15px}
-#cadCanvas{display:block;width:100%;height:65vh;background:#101a2a}
-#cadStatus,#cadLayers{font-size:12px;color:#c5d3e7}
-[hidden]{display:none!important}
-/* Immersive mode is automatically activated by src/main.js when a PDF opens. */
-body.pdf-fullscreen header{display:none}
-body.pdf-fullscreen .toolbar{position:fixed;z-index:20;top:env(safe-area-inset-top,0);left:0;right:0;flex-wrap:nowrap;overflow-x:auto;white-space:nowrap;background:#0a1425ed;backdrop-filter:blur(12px);border:0;border-bottom:1px solid #ffffff22;scrollbar-width:none}
-body.pdf-fullscreen .toolbar::-webkit-scrollbar{display:none}
-body.pdf-fullscreen .toolbar button{flex:0 0 auto}
-body.pdf-fullscreen .searchbox{flex:0 0 165px;min-width:135px}
-body.pdf-fullscreen #status,body.pdf-fullscreen #pageStatus{position:fixed;z-index:22;left:7px;bottom:env(safe-area-inset-bottom,0);padding:6px 10px;border-radius:20px;background:#091426df}
-body.pdf-fullscreen #searchStatus,body.pdf-fullscreen #errorStatus{position:fixed;z-index:23;left:7px;bottom:35px}
-body.pdf-fullscreen #viewer{position:fixed;z-index:1;inset:48px 0 0;width:100%;height:auto;padding:0;border:0;border-radius:0}
-@media(max-width:650px){
- header{padding:7px;gap:6px}
- header h1{width:100%;flex-basis:100%;font-size:15px}
- header button{flex:1;padding:9px 5px;font-size:11px}
- .toolbar{gap:5px;padding:6px}
- .toolbar button{font-size:10px;padding:8px 7px}
- .searchbox{flex-basis:100%;min-width:100%}
- #viewer{padding:5px}
- body.pdf-fullscreen .toolbar{gap:4px;padding:5px}
- body.pdf-fullscreen .toolbar button{font-size:10px;padding:8px}
- body.pdf-fullscreen .searchbox{flex:0 0 135px;min-width:120px}
- body.pdf-fullscreen #viewer{inset:46px 0 0}
-}
-</style>
 </head>
 <body>
-<header>
-  <h1>PDF MASTER PRO</h1>
-  <button id="openBtn" type="button">＋ Open PDF</button>
-  <button id="openCADBtn" type="button">Open DWG / DXF</button>
-  <button id="downloadBtn" type="button">↓ Download</button>
-  <button id="fullScreenBtn" type="button">⛶ Full Screen</button>
-  <input id="fileInput" type="file" accept=".pdf,application/pdf" hidden>
-  <input id="cadFileInput" type="file" accept=".dwg,.dxf" hidden>
-</header>
+<div id="app">
+  <header>
+    <h2>PDF MASTER PRO</h2>
+    <label for="fileInput">Open PDF</label>
+    <input id="fileInput" type="file" accept=".pdf,application/pdf">
 
-<div class="toolbar" aria-label="PDF toolbar">
-  <div class="searchbox">
-    <input id="searchInput" type="search" placeholder="Search text in PDF" aria-label="Search PDF">
-    <button id="searchBtn" type="button">Search</button>
+    <button id="prevBtn">Previous</button>
+    <span id="pageStatus">0 / 0</span>
+    <button id="nextBtn">Next</button>
+
+    <button id="zoomOutBtn">−</button>
+    <span id="zoomStatus">100%</span>
+    <button id="zoomInBtn">+</button>
+    <button id="fitWidthBtn">Fit Width</button>
+    <button id="fitPageBtn">Fit Page</button>
+    <button id="fullScreenBtn">Full Screen</button>
+  </header>
+
+  <div id="status">Select a PDF file</div>
+  <div id="searchBar">
+    <input id="searchInput" placeholder="Search PDF">
+    <button id="searchBtn">Search</button>
+    <span id="searchStatus"></span>
   </div>
-  <button id="previousMatchBtn" type="button">↑ Match</button>
-  <button id="nextMatchBtn" type="button">↓ Match</button>
-  <button id="prevBtn" type="button">‹ Previous</button>
-  <button id="nextBtn" type="button">Next ›</button>
-  <button id="zoomOutBtn" type="button">− Zoom</button>
-  <button id="zoomInBtn" type="button">＋ Zoom</button>
-  <button id="fitPageBtn" type="button">Fit Page</button>
-  <button id="fitWidthBtn" type="button">Fit Width</button>
+
+  <main id="viewer">
+    <div id="pageContainer">
+      <p>Open a PDF to start reading.</p>
+    </div>
+  </main>
 </div>
-
-<div id="status" aria-live="polite">PDF MASTER PRO Ready</div>
-<div id="searchStatus" aria-live="polite"></div>
-<div id="errorStatus" role="alert"></div>
-
-<section id="viewer" hidden aria-label="PDF document viewer">
-  <div id="pageContainer">
-    <canvas id="pdfCanvas"></canvas>
-    <div id="highlightLayer"></div>
-  </div>
-</section>
-
-<section id="cadViewerSection" hidden>
-  <h3 id="cadFileName">CAD Drawing</h3>
-  <canvas id="cadCanvas"></canvas>
-  <div id="cadStatus" aria-live="polite"></div>
-  <div id="cadLayers"></div>
-</section>
-
-<script>
-(() => {
-  const fileInput = document.getElementById("fileInput");
-  document.getElementById("openBtn").addEventListener("click", () => {
-    fileInput.click();
-  });
-
-  const cadInput = document.getElementById("cadFileInput");
-  document.getElementById("openCADBtn").addEventListener("click", () => {
-    cadInput.click();
-  });
-
-  const fullButton = document.getElementById("fullScreenBtn");
-  fullButton.addEventListener("click", async () => {
-    try {
-      if (!document.fullscreenElement) {
-        await document.documentElement.requestFullscreen();
-      } else {
-        await document.exitFullscreen();
-      }
-    } catch (error) {
-      document.body.classList.toggle("pdf-fullscreen");
-    }
-    updateFullButton();
-  });
-  function updateFullButton() {
-    const active = Boolean(document.fullscreenElement) ||
-      document.body.classList.contains("pdf-fullscreen");
-    fullButton.textContent = active ? "⛶ Exit Full Screen" : "⛶ Full Screen";
-  }
-  document.addEventListener("fullscreenchange", updateFullButton);
-})();
-</script>
 <script type="module" src="./src/main.js"></script>
 </body>
 </html>

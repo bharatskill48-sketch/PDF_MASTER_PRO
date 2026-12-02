@@ -14,7 +14,8 @@
     "@cadview/dwg": "^0.2.0",
     "mammoth": "^1.11.0",
     "xlsx": "^0.18.5",
-    "jszip": "^3.10.1"
+    "jszip": "^3.10.1",
+    "three": "^0.180.0"
   },
   "devDependencies": {
     "vite": "^6.4.1"

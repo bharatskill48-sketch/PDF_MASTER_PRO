@@ -3,17 +3,18 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes" />
-    <title>PDF Master Pro - Advanced Viewer</title>
+    <title>PDF Master Pro</title>
     <link rel="stylesheet" href="/src/style.css" />
+    
+    <!-- PDF.js CDN (Vite Worker Conflict এড়াতে) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 </head>
 <body>
     <div id="app">
-        <!-- Top Toolbar -->
         <header class="toolbar">
-            <button id="btn-open-file">📁 Open File</button>
-            <div class="file-details" id="file-details">
-                <span id="file-name">No file selected</span>
-                <span id="file-size"></span>
+            <button id="btn-open-file">📁 Open PDF</button>
+            <div class="file-details">
+                <span id="file-name">No file</span>
             </div>
             <div class="zoom-controls">
                 <button id="btn-zoom-out">-</button>
@@ -23,22 +24,18 @@
             <button id="btn-theme">🌙</button>
         </header>
 
-        <!-- Main Viewer Area -->
         <main id="viewer-container">
             <canvas id="pdf-canvas"></canvas>
-            <canvas id="cad-canvas" style="display: none;"></canvas>
             <div id="loading" style="display: none;">Loading...</div>
         </main>
 
-        <!-- Bottom Navigation -->
         <footer class="nav-bar" id="nav-bar" style="display: none;">
-            <button id="btn-prev">◀ Prev</button>
+            <button id="btn-prev">◀</button>
             <span id="page-info">Page 1 / 1</span>
-            <button id="btn-next">Next ▶</button>
+            <button id="btn-next">▶</button>
         </footer>
 
-        <!-- Hidden File Input -->
-        <input type="file" id="file-input" accept=".pdf,.dwg,.dxf" style="display: none;" />
+        <input type="file" id="file-input" accept=".pdf" style="display: none;" />
     </div>
     
     <script type="module" src="/src/main.js"></script>

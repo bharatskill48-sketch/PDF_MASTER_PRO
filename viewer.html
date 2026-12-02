@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#063b25">
+
+<title>PDF MASTER PRO</title>
+
+<style>
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: #071b12;
+  color: white;
+  font-family: Arial, sans-serif;
+}
+
+header {
+  background: #064b2d;
+  padding: 16px;
+  text-align: center;
+  font-size: 22px;
+  font-weight: bold;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px;
+  background: #0b291a;
+}
+
+button, .filebtn {
+  background: #087c43;
+  color: white;
+  border: 1px solid #25d477;
+  padding: 11px 14px;
+  border-radius: 8px;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+button:active {
+  background: #12aa60;
+}
+
+#fileInput {
+  display: none;
+}
+
+#zoom {
+  padding: 10px;
+  color: #55ed9a;
+  font-weight: bold;
+}
+
+#viewer {
+  height: calc(100vh - 145px);
+  overflow: auto;
+  text-align: center;
+  padding: 10px;
+  background: #19251e;
+  touch-action: pan-x pan-y;
+}
+
+canvas {
+  display: block;
+  margin: 10px auto;
+  background: white;
+  box-shadow: 0 2px 15px #000;
+}
+
+</style>
+</head>
+
+<body>
+
+<header>PDF MASTER PRO</header>
+
+<div class="toolbar">
+
+<label class="filebtn" for="fileInput">
+OPEN PDF
+</label>
+
+<input type="file" id="fileInput" accept=".pdf,application/pdf">
+
+<button onclick="zoomOut()">−</button>
+
+<span id="zoom">100%</span>
+
+<button onclick="zoomIn()">+</button>
+
+<button onclick="previousPage()">PREVIOUS</button>
+
+<button onclick="nextPage()">NEXT</button>
+
+<button onclick="fullScreen()">FULL SCREEN</button>
+
+</div>
+
+<div id="viewer">
+<h3>OPEN YOUR PDF FILE</h3>
+</div>
+
+<script type="module">
+
+import * as pdfjsLib from
+"https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.mjs";
+
+pdfjsLib.GlobalWorkerOptions.workerSrc =
+"https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.mjs";
+
+let pdf = null;
+let page = 1;
+let scale = 1;
+let rendering = false;
+let pendingPage = null;
+
+const viewer = document.getElementById("viewer");
+
+async function renderPage(number) {
+
+  if (!pdf) return;
+
+  if (rendering) {
+    pendingPage = number;
+    return;
+  }
+
+  rendering = true;
+
+  try {
+    const current = await pdf.getPage(number);
+
+    const viewport = current.getViewport({
+      scale: scale
+    });
+
+    const canvas = document.createElement("canvas");
+    const context = canvas.getContext("2d");
+
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    canvas.width = viewport.width * dpr;
+    canvas.height = viewport.height * dpr;
+
+    canvas.style.width = viewport.width + "px";
+    canvas.style.height = viewport.height + "px";
+
+    viewer.replaceChildren(canvas);
+
+    await current.render({
+      canvasContext: context,
+      viewport: current.getViewport({
+        scale: scale * dpr
+      })
+    }).promise;
+
+    page = number;
+
+    document.getElementById("zoom").textContent =
+      Math.round(scale * 100) + "%";
+
+  } catch (error) {
+    alert("PDF rendering failed: " + error.message);
+  }
+
+  rendering = false;
+
+  if (pendingPage !== null) {
+    const next = pendingPage;
+    pendingPage = null;
+    renderPage(next);
+  }
+}
+
+document.getElementById("fileInput").onchange =
+async function(event) {
+
+  const file = event.target.files[0];
+
+  if (!file) return;
+
+  try {
+    const data = await file.arrayBuffer();
+
+    const task = pdfjsLib.getDocument({
+      data: new Uint8Array(data),
+      useSystemFonts: true
+    });
+
+    pdf = await task.promise;
+
+    page = 1;
+    scale = 1;
+
+    renderPage(1);
+
+  } catch (error) {
+    alert("Unable to open PDF: " + error.message);
+  }
+};
+
+window.zoomIn = function() {
+  if (!pdf) return;
+  scale = Math.min(scale + 0.2, 4);
+  renderPage(page);
+};
+
+window.zoomOut = function() {
+  if (!pdf) return;
+  scale = Math.max(scale - 0.2, 0.4);
+  renderPage(page);
+};
+
+window.nextPage = function() {
+  if (pdf && page < pdf.numPages) {
+    renderPage(page + 1);
+  }
+};
+
+window.previousPage = function() {
+  if (pdf && page > 1) {
+    renderPage(page - 1);
+  }
+};
+
+window.fullScreen = function() {
+  if (!document.fullscreenElement) {
+    document.documentElement.requestFullscreen();
+  } else {
+    document.exitFullscreen();
+  }
+};
+
+</script>
+
+</body>
+</html>

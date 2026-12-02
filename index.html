@@ -2,44 +2,39 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-    <title>PDF Master Pro</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes" />
+    <title>PDF Master Pro - Advanced Viewer</title>
     <link rel="stylesheet" href="/src/style.css" />
-    <!-- PDF.js -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-    <!-- Tesseract.js for OCR -->
-    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 </head>
 <body>
     <div id="app">
         <!-- Top Toolbar -->
         <header class="toolbar">
-            <button id="btn-open-file">📁 Open</button>
-            <div class="search-bar">
-                <input type="text" id="search-input" placeholder="Search text..." />
-                <button id="btn-search">🔍</button>
+            <button id="btn-open-file">📁 Open File</button>
+            <div class="file-details" id="file-details">
+                <span id="file-name">No file selected</span>
+                <span id="file-size"></span>
             </div>
             <div class="zoom-controls">
                 <button id="btn-zoom-out">-</button>
                 <span id="zoom-level">100%</span>
                 <button id="btn-zoom-in">+</button>
             </div>
-            <button id="btn-ocr">📝 OCR</button>
             <button id="btn-theme">🌙</button>
         </header>
 
         <!-- Main Viewer Area -->
         <main id="viewer-container">
             <canvas id="pdf-canvas"></canvas>
+            <canvas id="cad-canvas" style="display: none;"></canvas>
             <div id="loading" style="display: none;">Loading...</div>
-            <div id="search-results" style="display: none;"></div>
         </main>
 
         <!-- Bottom Navigation -->
-        <footer class="nav-bar">
-            <button id="btn-prev">◀</button>
-            <span id="page-info">Page 0 / 0</span>
-            <button id="btn-next">▶</button>
+        <footer class="nav-bar" id="nav-bar" style="display: none;">
+            <button id="btn-prev">◀ Prev</button>
+            <span id="page-info">Page 1 / 1</span>
+            <button id="btn-next">Next ▶</button>
         </footer>
 
         <!-- Hidden File Input -->

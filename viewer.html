@@ -3,64 +3,63 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#063b25">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#07532f">
 <title>PDF MASTER PRO</title>
 
 <style>
 *{box-sizing:border-box}
 html,body{margin:0;width:100%;height:100%;font-family:Arial,sans-serif}
-body{background:#071b12;color:white;display:flex;flex-direction:column;overflow:hidden}
-
-header{
- background:linear-gradient(120deg,#064526,#087c43);
- padding:15px;text-align:center;font-size:22px;font-weight:bold;
+body{
+ background:#10291d;color:white;
+ display:flex;flex-direction:column;overflow:hidden
 }
-
+header{
+ background:linear-gradient(120deg,#064526,#087d45);
+ text-align:center;padding:15px;font-size:23px;font-weight:bold
+}
 .toolbar{
  background:#0b291a;padding:10px;
- display:flex;flex-wrap:wrap;justify-content:center;
- align-items:center;gap:8px;
+ display:flex;flex-wrap:wrap;align-items:center;
+ justify-content:center;gap:8px
 }
-
-button,.openbtn{
- background:#087c43;color:white;border:1px solid #36db82;
- padding:11px 13px;border-radius:9px;
- font-size:14px;font-weight:bold;cursor:pointer;
+button,.file-label{
+ border:1px solid #32d58a;background:#087c43;color:white;
+ border-radius:10px;padding:12px 14px;
+ font-weight:bold;font-size:14px;cursor:pointer
 }
-button:active,.openbtn:active{background:#13ae61}
+button:active,.file-label:active{background:#13a85c}
 button:disabled{opacity:.4}
 #fileInput{display:none}
-#zoom{color:#65efa0;font-weight:bold;min-width:58px;text-align:center}
-
+#zoom{color:#65efa0;font-weight:bold;min-width:55px;text-align:center}
+#page{font-size:14px;white-space:nowrap}
 #status{
- background:#0b2116;color:#b8e9cb;
- font-size:12px;padding:7px 10px;text-align:center;
+ padding:7px;background:#071b11;color:#b8e9cb;
+ text-align:center;font-size:12px
 }
-
 #viewer{
- flex:1;overflow:auto;background:#1c2921;
- padding:12px 5px 35px;text-align:center;
+ flex:1;min-height:0;overflow:auto;
+ background:#1c2921;text-align:center;
+ padding:14px 5px 35px;
  touch-action:pan-x pan-y;
  overscroll-behavior:contain;
 }
-
 .page-wrap{
  display:inline-block;background:white;
  box-shadow:0 3px 18px #0009;
- line-height:0;transform-origin:center top;
+ transform-origin:top center;
+ line-height:0
 }
-
 canvas{display:block;max-width:none}
-
-#message{
- padding:60px 15px;color:#a9d7ba;
- line-height:1.6;
-}
-
+#message{padding:60px 12px;color:#a9d7ba;line-height:1.7}
 footer{
  background:#07130d;color:#83a993;
- padding:6px;text-align:center;font-size:11px;
+ text-align:center;padding:7px;font-size:11px
+}
+@media(max-width:420px){
+ header{font-size:20px}
+ button,.file-label{padding:11px 10px;font-size:13px}
+ .toolbar{gap:6px}
 }
 </style>
 </head>
@@ -71,7 +70,7 @@ footer{
 
 <div class="toolbar">
 
-<label class="openbtn" for="fileInput">📂 OPEN PDF</label>
+<label class="file-label" for="fileInput">📂 OPEN PDF</label>
 <input id="fileInput" type="file" accept=".pdf,application/pdf">
 
 <button id="minus">−</button>
@@ -97,7 +96,7 @@ Open your PDF document
 </div>
 </main>
 
-<footer>PDF MASTER PRO · HIGH QUALITY VIEWER</footer>
+<footer>PDF MASTER PRO · Android Optimized Viewer</footer>
 
 <script type="module">
 
@@ -108,7 +107,6 @@ pdfjsLib.GlobalWorkerOptions.workerSrc =
 "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.mjs";
 
 const $ = id => document.getElementById(id);
-
 const viewer = $("viewer");
 
 let pdf = null;
@@ -118,34 +116,39 @@ let scale = 1;
 let renderTask = null;
 let renderVersion = 0;
 let loadingTask = null;
+let opening = false;
 
 const MIN_ZOOM = 0.35;
 const MAX_ZOOM = 4;
 
+function status(message){
+ $("status").textContent = message;
+}
+
 function updateUI(){
-
- $("zoom").textContent =
- Math.round(scale * 100) + "%";
-
+ $("zoom").textContent = Math.round(scale*100)+"%";
  $("page").textContent =
- pdf ? pageNumber + " / " + pdf.numPages : "0 / 0";
+ pdf ? pageNumber+" / "+pdf.numPages : "0 / 0";
 
- $("prev").disabled = !pdf || pageNumber <= 1;
- $("next").disabled = !pdf || pageNumber >= pdf.numPages;
-
- $("minus").disabled = !pdf;
+ $("prev").disabled = !pdf || pageNumber<=1;
+ $("next").disabled = !pdf || pageNumber>=pdf.numPages;
  $("plus").disabled = !pdf;
+ $("minus").disabled = !pdf;
  $("fit").disabled = !pdf;
  $("save").disabled = !file;
 }
 
-function setStatus(text){
- $("status").textContent = text;
+function clearOldCanvas(){
+ const old = viewer.querySelector("canvas");
+ if(old){
+   old.width = 0;
+   old.height = 0;
+ }
 }
 
 async function renderPage(number){
 
- if(!pdf) return;
+ if(!pdf || opening)return;
 
  const token = ++renderVersion;
 
@@ -156,98 +159,104 @@ async function renderPage(number){
 
  pageNumber = Math.max(1,Math.min(pdf.numPages,number));
  updateUI();
-
- setStatus("Rendering page " + pageNumber + "...");
+ status("Preparing page "+pageNumber+"...");
 
  try{
 
-   const page = await pdf.getPage(pageNumber);
+   const currentPDF = pdf;
+   const page = await currentPDF.getPage(pageNumber);
 
-   if(token !== renderVersion) return;
+   if(token!==renderVersion || currentPDF!==pdf)return;
 
-   const viewport = page.getViewport({scale});
-
+   const baseViewport = page.getViewport({scale});
    const dpr = Math.min(
-     window.devicePixelRatio || 1, 2.5
+     window.devicePixelRatio || 1,
+     1.5,
+     Math.sqrt(
+       8000000/(baseViewport.width*baseViewport.height)
+     ),
+     4096/baseViewport.width,
+     4096/baseViewport.height
    );
 
    const canvas = document.createElement("canvas");
-   const ctx = canvas.getContext("2d",{alpha:false});
+   const context = canvas.getContext("2d",{alpha:false});
 
-   canvas.width = Math.ceil(viewport.width*dpr);
-   canvas.height = Math.ceil(viewport.height*dpr);
+   if(!context)throw new Error("Canvas unavailable");
 
-   canvas.style.width = viewport.width + "px";
-   canvas.style.height = viewport.height + "px";
+   canvas.width = Math.max(1,Math.floor(baseViewport.width*dpr));
+   canvas.height = Math.max(1,Math.floor(baseViewport.height*dpr));
+   canvas.style.width = baseViewport.width+"px";
+   canvas.style.height = baseViewport.height+"px";
 
    const wrapper = document.createElement("div");
    wrapper.className = "page-wrap";
    wrapper.appendChild(canvas);
 
+   clearOldCanvas();
    viewer.replaceChildren(wrapper);
+   viewer.scrollTop = 0;
+   viewer.scrollLeft = 0;
+
+   if(token!==renderVersion)return;
 
    const task = page.render({
-     canvasContext:ctx,
+     canvasContext:context,
      viewport:page.getViewport({scale:scale*dpr})
    });
 
    renderTask = task;
-
    await task.promise;
 
-   if(token !== renderVersion) return;
+   if(token!==renderVersion)return;
 
    renderTask = null;
+   page.cleanup();
 
    updateUI();
-
-   setStatus(
-     "Ready · Page " + pageNumber +
-     " of " + pdf.numPages
-   );
+   status("Ready · Page "+pageNumber+" of "+pdf.numPages);
 
  }catch(error){
 
-   if(error.name !== "RenderingCancelledException"){
-     console.error(error);
-     setStatus("Rendering error: " + error.message);
-   }
+   if(error.name==="RenderingCancelledException")return;
+
+   console.error(error);
+   status("Page error: "+error.message);
 
  }
 
-}
-
-function changeZoom(value){
- if(!pdf)return;
-
- scale = Math.max(
-   MIN_ZOOM,
-   Math.min(MAX_ZOOM,value)
- );
-
- updateUI();
- renderPage(pageNumber);
 }
 
 // OPEN PDF
 
-$("fileInput").addEventListener("change",async e=>{
+$("fileInput").addEventListener("change",async event=>{
 
- const selected = e.target.files[0];
-
+ const selected = event.target.files[0];
  if(!selected)return;
 
  if(!selected.name.toLowerCase().endsWith(".pdf")){
-   setStatus("Please select a PDF file.");
+   status("Please select a PDF file.");
    return;
  }
 
+ if(opening)return;
+ opening = true;
+
  file = selected;
+ status("Opening "+file.name+"...");
+
+ ++renderVersion;
+
+ if(renderTask){
+   try{renderTask.cancel()}catch(e){}
+   renderTask = null;
+ }
 
  try{
 
    if(loadingTask){
      try{await loadingTask.destroy()}catch(e){}
+     loadingTask = null;
    }
 
    if(pdf){
@@ -255,14 +264,12 @@ $("fileInput").addEventListener("change",async e=>{
      pdf = null;
    }
 
+   clearOldCanvas();
+
    viewer.innerHTML =
-   '<div id="message">Loading PDF...</div>';
+   '<div id="message">Loading PDF... Please wait</div>';
 
-   setStatus("Loading " + file.name + "...");
-
-   const bytes = new Uint8Array(
-     await file.arrayBuffer()
-   );
+   const bytes = new Uint8Array(await file.arrayBuffer());
 
    loadingTask = pdfjsLib.getDocument({
      data:bytes,
@@ -270,11 +277,11 @@ $("fileInput").addEventListener("change",async e=>{
      isEvalSupported:false
    });
 
-   loadingTask.onProgress = p => {
-     if(p.total){
-       setStatus(
-         "Loading PDF: " +
-         Math.round(p.loaded/p.total*100) + "%"
+   loadingTask.onProgress = progress=>{
+     if(progress.total){
+       status(
+         "Loading PDF: "+
+         Math.round(progress.loaded/progress.total*100)+"%"
        );
      }
    };
@@ -282,13 +289,13 @@ $("fileInput").addEventListener("change",async e=>{
    loadingTask.onPassword = (updatePassword,reason)=>{
 
      const password = prompt(
-       reason === pdfjsLib.PasswordResponses.INCORRECT_PASSWORD
-       ? "Wrong password. Try again:"
+       reason===pdfjsLib.PasswordResponses.INCORRECT_PASSWORD
+       ? "Incorrect password. Enter again:"
        : "Enter PDF password:"
      );
 
-     if(password === null){
-       setStatus("Password entry cancelled.");
+     if(password===null){
+       status("Password cancelled.");
        return;
      }
 
@@ -300,6 +307,7 @@ $("fileInput").addEventListener("change",async e=>{
    pageNumber = 1;
    scale = 1;
 
+   opening = false;
    updateUI();
 
    await renderPage(1);
@@ -307,13 +315,14 @@ $("fileInput").addEventListener("change",async e=>{
  }catch(error){
 
    pdf = null;
+   opening = false;
    updateUI();
 
    viewer.innerHTML =
-   '<div id="message">Unable to open PDF.<br>' +
-   error.message + '</div>';
+   '<div id="message">Unable to open PDF.<br>'+
+   error.message+'</div>';
 
-   setStatus("PDF opening failed.");
+   status("PDF opening failed.");
 
  }
 
@@ -321,68 +330,83 @@ $("fileInput").addEventListener("change",async e=>{
 
 // ZOOM BUTTONS
 
-$("plus").onclick = () => changeZoom(scale+0.2);
-$("minus").onclick = () => changeZoom(scale-0.2);
+function changeZoom(value){
+ if(!pdf)return;
+
+ scale = Math.max(MIN_ZOOM,Math.min(MAX_ZOOM,value));
+ updateUI();
+ renderPage(pageNumber);
+}
+
+$("plus").onclick=()=>changeZoom(scale+0.2);
+$("minus").onclick=()=>changeZoom(scale-0.2);
 
 // PAGE NAVIGATION
 
-$("next").onclick = () => {
- if(pdf && pageNumber < pdf.numPages)
- renderPage(pageNumber+1);
+$("next").onclick=()=>{
+ if(pdf && pageNumber<pdf.numPages)renderPage(pageNumber+1);
 };
 
-$("prev").onclick = () => {
- if(pdf && pageNumber > 1)
- renderPage(pageNumber-1);
+$("prev").onclick=()=>{
+ if(pdf && pageNumber>1)renderPage(pageNumber-1);
 };
 
 // FIT WIDTH
 
-$("fit").onclick = async()=>{
+$("fit").onclick=async()=>{
 
  if(!pdf)return;
 
- const p = await pdf.getPage(pageNumber);
- const width = p.getViewport({scale:1}).width;
+ try{
+   const p = await pdf.getPage(pageNumber);
+   const width = p.getViewport({scale:1}).width;
 
- changeZoom(
-   Math.min(3,(viewer.clientWidth-20)/width)
- );
+   changeZoom(
+     Math.min(MAX_ZOOM,(viewer.clientWidth-20)/width)
+   );
+ }catch(e){
+   status("Fit failed.");
+ }
 
 };
 
 // FULL SCREEN
 
-$("full").onclick = async()=>{
+$("full").onclick=async()=>{
 
  try{
-
    if(!document.fullscreenElement){
      await document.documentElement.requestFullscreen();
    }else{
      await document.exitFullscreen();
    }
-
  }catch(e){
-   setStatus("Fullscreen unavailable.");
+   status("Fullscreen is not available.");
  }
 
 };
 
-// SAVE ORIGINAL PDF
+document.addEventListener("fullscreenchange",()=>{
+ $("full").textContent =
+ document.fullscreenElement ? "EXIT FULL" : "FULL SCREEN";
+});
 
-$("save").onclick = ()=>{
+// SAVE PDF
+
+$("save").onclick=()=>{
 
  if(!file)return;
 
  const url = URL.createObjectURL(file);
  const a = document.createElement("a");
 
- a.href = url;
- a.download = file.name;
+ a.href=url;
+ a.download=file.name;
+ document.body.appendChild(a);
  a.click();
+ a.remove();
 
- setTimeout(()=>URL.revokeObjectURL(url),2000);
+ setTimeout(()=>URL.revokeObjectURL(url),3000);
 
 };
 
@@ -391,84 +415,79 @@ $("save").onclick = ()=>{
 let startDistance = 0;
 let startScale = 1;
 let pinchActive = false;
+let pinchValue = 1;
 
-function getDistance(t){
-
+function distance(touches){
  return Math.hypot(
-   t[0].clientX-t[1].clientX,
-   t[0].clientY-t[1].clientY
+   touches[0].clientX-touches[1].clientX,
+   touches[0].clientY-touches[1].clientY
  );
-
 }
 
-viewer.addEventListener("touchstart",e=>{
+viewer.addEventListener("touchstart",event=>{
 
- if(e.touches.length === 2 && pdf){
+ if(event.touches.length===2 && pdf && !opening){
 
-   startDistance = getDistance(e.touches);
-   startScale = scale;
-   pinchActive = true;
+   startDistance=distance(event.touches);
+   startScale=scale;
+   pinchValue=scale;
+   pinchActive=true;
 
  }
 
 },{passive:true});
 
-viewer.addEventListener("touchmove",e=>{
+viewer.addEventListener("touchmove",event=>{
 
- if(e.touches.length === 2 && pinchActive){
+ if(event.touches.length===2 && pinchActive){
 
-   e.preventDefault();
+   event.preventDefault();
 
-   const distance = getDistance(e.touches);
+   const currentDistance=distance(event.touches);
 
-   const newScale = Math.max(
+   pinchValue=Math.max(
      MIN_ZOOM,
      Math.min(MAX_ZOOM,
-       startScale * distance/startDistance
+       startScale*currentDistance/startDistance
      )
    );
 
-   const wrapper = viewer.querySelector(".page-wrap");
+   const wrapper=viewer.querySelector(".page-wrap");
 
    if(wrapper){
-     wrapper.style.transform =
-       "scale(" + (newScale/scale) + ")";
+     wrapper.style.transform="scale("+(pinchValue/startScale)+")";
    }
 
-   $("zoom").textContent =
-     Math.round(newScale*100) + "%";
+   $("zoom").textContent=Math.round(pinchValue*100)+"%";
 
  }
 
 },{passive:false});
 
-viewer.addEventListener("touchend",e=>{
+function finishPinch(){
 
- if(pinchActive && e.touches.length < 2){
+ if(!pinchActive)return;
 
-   const wrapper = viewer.querySelector(".page-wrap");
+ const wrapper=viewer.querySelector(".page-wrap");
+ if(wrapper)wrapper.style.transform="";
 
-   if(wrapper)wrapper.style.transform = "";
+ pinchActive=false;
+ startDistance=0;
 
-   const distance = startDistance;
-
-   if(distance > 0){
-     const displayedZoom =
-       parseInt($("zoom").textContent,10)/100;
-
-     pinchActive = false;
-     startDistance = 0;
-
-     changeZoom(displayedZoom);
-   }
-
+ if(Math.abs(pinchValue-scale)>0.01){
+   changeZoom(pinchValue);
  }
 
+}
+
+viewer.addEventListener("touchend",event=>{
+ if(pinchActive && event.touches.length<2)finishPinch();
 },{passive:true});
+
+viewer.addEventListener("touchcancel",finishPinch,{passive:true});
 
 updateUI();
 
 </script>
-
 </body>
 </html>

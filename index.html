@@ -1,44 +1,51 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#101827">
-<title>PDF MASTER PRO</title>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>PDF Master Pro</title>
+    <link rel="stylesheet" href="/src/style.css" />
+    <!-- PDF.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <!-- Tesseract.js for OCR -->
+    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 </head>
 <body>
-<div id="app">
-  <header>
-    <h2>PDF MASTER PRO</h2>
-    <label for="fileInput">Open PDF</label>
-    <input id="fileInput" type="file" accept=".pdf,application/pdf">
+    <div id="app">
+        <!-- Top Toolbar -->
+        <header class="toolbar">
+            <button id="btn-open-file">📁 Open</button>
+            <div class="search-bar">
+                <input type="text" id="search-input" placeholder="Search text..." />
+                <button id="btn-search">🔍</button>
+            </div>
+            <div class="zoom-controls">
+                <button id="btn-zoom-out">-</button>
+                <span id="zoom-level">100%</span>
+                <button id="btn-zoom-in">+</button>
+            </div>
+            <button id="btn-ocr">📝 OCR</button>
+            <button id="btn-theme">🌙</button>
+        </header>
 
-    <button id="prevBtn">Previous</button>
-    <span id="pageStatus">0 / 0</span>
-    <button id="nextBtn">Next</button>
+        <!-- Main Viewer Area -->
+        <main id="viewer-container">
+            <canvas id="pdf-canvas"></canvas>
+            <div id="loading" style="display: none;">Loading...</div>
+            <div id="search-results" style="display: none;"></div>
+        </main>
 
-    <button id="zoomOutBtn">−</button>
-    <span id="zoomStatus">100%</span>
-    <button id="zoomInBtn">+</button>
-    <button id="fitWidthBtn">Fit Width</button>
-    <button id="fitPageBtn">Fit Page</button>
-    <button id="fullScreenBtn">Full Screen</button>
-  </header>
+        <!-- Bottom Navigation -->
+        <footer class="nav-bar">
+            <button id="btn-prev">◀</button>
+            <span id="page-info">Page 0 / 0</span>
+            <button id="btn-next">▶</button>
+        </footer>
 
-  <div id="status">Select a PDF file</div>
-  <div id="searchBar">
-    <input id="searchInput" placeholder="Search PDF">
-    <button id="searchBtn">Search</button>
-    <span id="searchStatus"></span>
-  </div>
-
-  <main id="viewer">
-    <div id="pageContainer">
-      <p>Open a PDF to start reading.</p>
+        <!-- Hidden File Input -->
+        <input type="file" id="file-input" accept=".pdf,.dwg,.dxf" style="display: none;" />
     </div>
-  </main>
-</div>
-<script type="module" src="./src/main.js"></script>
+    
+    <script type="module" src="/src/main.js"></script>
 </body>
 </html>

@@ -1,81 +1,38 @@
+import * as THREE from 'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.module.js';
 
-import { CadViewer } from "@cadview/core";
-import { dwgConverter, initWasm } from "@cadview/dwg";
+export function initCadViewer() {
+    const container = document.getElementById('viewer-container');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x1e1e1e);
 
-let viewer = null;
-let currentFile = null;
+    const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+    const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('cad-canvas') });
+    
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    
+    // Add basic lighting
+    const ambientLight = new THREE.AmbientLight(0x404040);
+    scene.add(ambientLight);
+    const directionalLight = new THREE.DirectionalLight(0xffffff, 0.5);
+    scene.add(directionalLight);
 
-export function initializeCAD(canvas) {
-  if (!canvas) {
-    throw new Error("CAD canvas not found.");
-  }
+    // Add a placeholder cube (you would replace this with loaded DXF geometry)
+    const geometry = new THREE.BoxGeometry();
+    const material = new THREE.MeshBasicMaterial({ color: 0x0078d7, wireframe: true });
+    const cube = new THREE.Mesh(geometry, material);
+    scene.add(cube);
 
-  if (viewer) {
-    viewer.destroy();
-    viewer = null;
-  }
+    camera.position.z = 5;
 
-  viewer = new CadViewer(canvas, {
-    theme: "dark",
-    initialTool: "pan",
-    formatConverters: [dwgConverter]
-  });
+    function animate() {
+        requestAnimationFrame(animate);
+        cube.rotation.x += 0.01;
+        cube.rotation.y += 0.01;
+        renderer.render(scene, camera);
+    }
+    animate();
 
-  return viewer;
-}
-
-export async function preloadCADEngine() {
-  await initWasm();
-}
-
-export async function openCADFile(file) {
-  if (!viewer) {
-    throw new Error("CAD viewer is not initialized.");
-  }
-
-  if (!file) {
-    throw new Error("Please select a CAD file.");
-  }
-
-  const extension = file.name.split(".").pop().toLowerCase();
-
-  if (!["dwg", "dxf"].includes(extension)) {
-    throw new Error("Only DWG and DXF files are supported.");
-  }
-
-  currentFile = file;
-
-  await viewer.loadFile(file);
-  viewer.fitToView();
-
-  return {
-    name: file.name,
-    size: file.size,
-    layers: viewer.getLayers()
-  };
-}
-
-export function fitCADDrawing() {
-  viewer?.fitToView();
-}
-
-export function setCADTool(tool = "pan") {
-  viewer?.setTool(tool);
-}
-
-export function getCADLayers() {
-  return viewer ? viewer.getLayers() : [];
-}
-
-export function setCADLayerVisibility(name, visible) {
-  viewer?.setLayerVisible(name, visible);
-}
-
-export function closeCADViewer() {
-  if (viewer) {
-    viewer.destroy();
-    viewer = null;
-  }
-
-  currentFile = null;
+    // Show CAD canvas, hide PDF canvas
+    document.getElementById('pdf-canvas').style.display = 'none';
+    document.getElementById('cad-canvas').style.display = 'block';
 }

@@ -1,115 +1,191 @@
-:root {
-    --bg-color: #121212;
-    --toolbar-bg: #1e1e1e;
-    --text-color: #ffffff;
-    --accent-color: #0078d7;
-    --border-color: #333;
-}
-
-body.light-mode {
-    --bg-color: #e0e0e0;
-    --toolbar-bg: #ffffff;
-    --text-color: #333333;
-    --border-color: #ccc;
-}
 
 * {
-    margin: 0;
-    padding: 0;
-    box-sizing: border-box;
-    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  box-sizing: border-box;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  min-height: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  font-family: Arial, sans-serif;
+  background: #101827;
+  color: #ffffff;
 }
 
 body {
-    background-color: var(--bg-color);
-    color: var(--text-color);
-    overflow: hidden;
-    height: 100vh;
-    display: flex;
-    flex-direction: column;
+  height: 100vh;
+  height: 100dvh;
 }
 
-.toolbar, .nav-bar {
-    background-color: var(--toolbar-bg);
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 8px 10px;
-    box-shadow: 0 2px 5px rgba(0,0,0,0.3);
-    z-index: 10;
-    flex-wrap: wrap;
-    gap: 8px;
-    border-bottom: 1px solid var(--border-color);
+#app {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
 }
 
-button {
-    background: transparent;
-    border: 1px solid var(--text-color);
-    color: var(--text-color);
-    padding: 6px 10px;
-    border-radius: 6px;
-    cursor: pointer;
-    font-size: 14px;
-    transition: 0.2s;
-}
-
-button:hover, button:active {
-    background: var(--accent-color);
-    border-color: var(--accent-color);
-    color: white;
+/* HEADER */
+header.toolbar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 9px;
+  width: 100%;
+  padding: 10px;
+  background: #102b50;
 }
 
 .file-details {
-    display: flex;
-    flex-direction: column;
-    font-size: 12px;
-    text-align: center;
-    max-width: 150px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+  flex: 1 1 100px;
+  min-width: 0;
+  overflow: hidden;
 }
 
-#file-name { font-weight: bold; }
-#file-size { opacity: 0.7; }
-
-#viewer-container {
-    flex: 1;
-    overflow: hidden; /* Pinch zoom এর জন্য auto scroll বন্ধ */
-    position: relative;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    touch-action: none; /* ব্রাউজারের ডিফল্ট জুম বন্ধ করে কাস্টম জুম চালু করবে */
-}
-
-canvas {
-    box-shadow: 0 4px 20px rgba(0,0,0,0.5);
-    max-width: 100%;
-    max-height: 100%;
-    object-fit: contain;
+#file-name {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .zoom-controls {
-    display: flex;
-    align-items: center;
-    gap: 8px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
+#zoom-level {
+  min-width: 55px;
+  text-align: center;
+  font-weight: bold;
+}
+
+/* BUTTONS */
+button {
+  padding: 11px 14px;
+  border: 1px solid #3974b9;
+  border-radius: 8px;
+  background: #1769d2;
+  color: white;
+  font-size: 15px;
+  font-weight: bold;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+button:active {
+  opacity: .75;
+}
+
+button:disabled {
+  opacity: .4;
+}
+
+/* VIEWER */
+main#viewer-container {
+  position: relative;
+  display: block;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  width: 100%;
+  height: 100%;
+  overflow: auto;
+  padding: 10px;
+  margin: 0;
+  background: #303438;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-x pan-y;
+  scrollbar-width: thin;
+}
+
+/* PDF CANVAS */
+#pdf-canvas {
+  display: block;
+  max-width: none !important;
+  height: auto;
+  margin: 0 auto;
+  background: white;
+  image-rendering: auto;
+  transform-origin: top left;
+}
+
+/* CAD CANVAS */
+#cad-canvas {
+  display: none;
+  width: 100%;
+  height: 100%;
+  min-height: 300px;
+  touch-action: none;
+}
+
+/* LOADING */
 #loading {
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    transform: translate(-50%, -50%);
-    font-size: 16px;
-    font-weight: bold;
-    background: rgba(0,0,0,0.8);
-    padding: 12px 24px;
-    border-radius: 8px;
-    color: white;
-    z-index: 20;
+  position: absolute;
+  top: 15px;
+  left: 15px;
+  right: 15px;
+  z-index: 10;
+  padding: 12px;
+  border-radius: 8px;
+  background: #102b50;
+  color: white;
+  text-align: center;
+  overflow-wrap: anywhere;
 }
 
-/* Custom Scrollbar for viewer */
-#viewer-container::-webkit-scrollbar { width: 8px; height: 8px; }
-#viewer-container::-webkit-scrollbar-thumb { background: #555; border-radius: 4px; }
+/* FOOTER */
+#nav-bar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  padding: 9px;
+  background: #102b50;
+}
+
+/* LIGHT MODE */
+body.light-mode {
+  background: #f0f2f5;
+  color: #111827;
+}
+
+body.light-mode #viewer-container {
+  background: #dce1e7;
+}
+
+body.light-mode header,
+body.light-mode #nav-bar {
+  background: #e5eaf0;
+  color: #111827;
+}
+
+/* MOBILE */
+@media (max-width: 600px) {
+  header.toolbar {
+    padding: 7px;
+    gap: 6px;
+  }
+
+  header button {
+    padding: 10px 8px;
+    font-size: 13px;
+  }
+
+  main#viewer-container {
+    padding: 5px;
+  }
+
+  #nav-bar {
+    padding: 7px;
+  }
+}

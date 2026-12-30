@@ -1,43 +1,68 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes" />
-    <title>PDF Master Pro</title>
-    <link rel="stylesheet" href="/src/style.css" />
-    
-    <!-- PDF.js CDN (Vite Worker Conflict এড়াতে) -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes">
+  <meta name="theme-color" content="#102b50">
+  <title>PDF MASTER PRO</title>
+  <link rel="stylesheet" href="/src/style.css">
 </head>
 <body>
-    <div id="app">
-        <header class="toolbar">
-            <button id="btn-open-file">📁 Open PDF</button>
-            <div class="file-details">
-                <span id="file-name">No file</span>
-            </div>
-            <div class="zoom-controls">
-                <button id="btn-zoom-out">-</button>
-                <span id="zoom-level">100%</span>
-                <button id="btn-zoom-in">+</button>
-            </div>
-            <button id="btn-theme">🌙</button>
-        </header>
+  <div id="app">
 
-        <main id="viewer-container">
-            <canvas id="pdf-canvas"></canvas>
-            <div id="loading" style="display: none;">Loading...</div>
-        </main>
+    <header class="toolbar">
+      <button id="btn-open-file">📁 Open PDF</button>
 
-        <footer class="nav-bar" id="nav-bar" style="display: none;">
-            <button id="btn-prev">◀</button>
-            <span id="page-info">Page 1 / 1</span>
-            <button id="btn-next">▶</button>
-        </footer>
+      <div class="file-details">
+        <span id="file-name">No file</span>
+      </div>
 
-        <input type="file" id="file-input" accept=".pdf" style="display: none;" />
-    </div>
-    
-    <script type="module" src="/src/main.js"></script>
+      <div class="zoom-controls">
+        <button id="btn-zoom-out">−</button>
+        <span id="zoom-level">100%</span>
+        <button id="btn-zoom-in">＋</button>
+      </div>
+
+      <button id="btn-fit">FIT PAGE</button>
+      <button id="btn-fit-width">FIT WIDTH</button>
+      <button id="btn-fullscreen">FULL SCREEN</button>
+      <button id="btn-theme">🌙</button>
+    </header>
+
+    <section class="search-toolbar">
+      <input
+        type="search"
+        id="pdf-search"
+        placeholder="🔍 Search text in PDF..."
+        autocomplete="off"
+      >
+      <button id="btn-search">SEARCH</button>
+      <button id="btn-search-prev" disabled>▲</button>
+      <button id="btn-search-next" disabled>▼</button>
+      <span id="search-info">0 / 0</span>
+    </section>
+
+    <main id="viewer-container">
+      <canvas id="pdf-canvas"></canvas>
+      <div id="text-layer" class="textLayer"></div>
+      <div id="loading">Ready to open PDF</div>
+    </main>
+
+    <footer class="nav-bar" id="nav-bar">
+      <button id="btn-prev" disabled>◀ PREVIOUS</button>
+      <span id="page-info">Page 0 / 0</span>
+      <button id="btn-next" disabled>NEXT ▶</button>
+    </footer>
+
+    <input
+      type="file"
+      id="file-input"
+      accept=".pdf,application/pdf"
+      hidden
+    >
+
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
 </body>
 </html>

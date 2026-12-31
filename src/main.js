@@ -13,10 +13,8 @@ pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
 const $ = id => document.getElementById(id);
 
 const viewer = $('viewer-container');
-const canvas = $('pdf-canvas');
-const ctx = canvas.getContext('2d', { alpha: false });
-const loading = $('loading');
 const fileInput = $('file-input');
+const loading = $('loading');
 const textLayer = $('text-layer');
 
 let pdfDoc = null;
@@ -27,9 +25,11 @@ let zoom = 1;
 let renderTask = null;
 let renderId = 0;
 let opening = false;
-
 let pinch = null;
 let pinchFrame = 0;
+
+let activeCanvas = $('pdf-canvas');
+let pageWrapper = null;
 
 let textCache = new Map();
 let searchResults = [];
@@ -38,12 +38,12 @@ let searchToken = 0;
 
 const MIN_ZOOM = 0.5;
 const MAX_ZOOM = 20;
-const MAX_PIXELS = 16000000;
-const MAX_DIMENSION = 8192;
 
-let pageWrapper = null;
-let renderCanvas = null;
-let renderCtx = null;
+// Mobile-friendly rendering limits.
+// Increase only if device memory permits.
+const MAX_PIXELS = 24000000;
+const MAX_DIMENSION = 10000;
+const MAX_DPR = 3;
 
 function status(message, visible = true) {
   loading.textContent = message;
@@ -51,8 +51,7 @@ function status(message, visible = true) {
 }
 
 function updateUI() {
-  $('zoom-level').textContent =
-    Math.round(zoom * 100) + '%';
+  $('zoom-level').textContent = Math.round(zoom * 100) + '%';
 
   $('page-info').textContent = pdfDoc
     ? `Page ${pageNum} / ${pdfDoc.numPages}`
@@ -86,8 +85,8 @@ function setupWrapper() {
     transformOrigin: 'top left'
   });
 
-  canvas.style.display = 'block';
-  canvas.style.maxWidth = 'none';
+  activeCanvas.style.display = 'block';
+  activeCanvas.style.maxWidth = 'none';
 
   textLayer.style.position = 'absolute';
   textLayer.style.left = '0';
@@ -96,7 +95,7 @@ function setupWrapper() {
   textLayer.style.height = '100%';
 
   viewer.replaceChildren(pageWrapper);
-  pageWrapper.append(canvas, textLayer);
+  pageWrapper.append(activeCanvas, textLayer);
 
   Object.assign(viewer.style, {
     overflow: 'auto',
@@ -114,11 +113,9 @@ function getAnchor(clientX, clientY) {
     x: Math.max(0, Math.min(
       1, (clientX - rect.left) / rect.width
     )),
-
     y: Math.max(0, Math.min(
       1, (clientY - rect.top) / rect.height
     )),
-
     screenX: clientX - viewerRect.left,
     screenY: clientY - viewerRect.top
   };
@@ -128,8 +125,8 @@ function restoreAnchor(anchor) {
   if (!anchor) return;
 
   requestAnimationFrame(() => {
-    const width = canvas.clientWidth;
-    const height = canvas.clientHeight;
+    const width = activeCanvas.clientWidth;
+    const height = activeCanvas.clientHeight;
 
     viewer.scrollLeft = Math.max(
       0, anchor.x * width - anchor.screenX
@@ -141,9 +138,30 @@ function restoreAnchor(anchor) {
   });
 }
 
-/* =====================================
-   DOUBLE BUFFER PDF RENDERING
-===================================== */
+function getPixelRatio(viewport) {
+  const dpr = Math.min(
+    window.devicePixelRatio || 1,
+    MAX_DPR
+  );
+
+  const pixelLimit = Math.sqrt(
+    MAX_PIXELS / (viewport.width * viewport.height)
+  );
+
+  const dimensionLimit = Math.min(
+    MAX_DIMENSION / viewport.width,
+    MAX_DIMENSION / viewport.height
+  );
+
+  return Math.max(
+    0.25,
+    Math.min(dpr, pixelLimit, dimensionLimit)
+  );
+}
+
+/* ==================================
+   HIGH QUALITY DOUBLE BUFFER RENDER
+================================== */
 
 async function renderPage(number, anchor = null) {
   if (!pdfDoc || opening) return;
@@ -164,50 +182,32 @@ async function renderPage(number, anchor = null) {
     if (id !== renderId || activePDF !== pdfDoc) return;
 
     const viewport = page.getViewport({ scale: zoom });
+    const ratio = getPixelRatio(viewport);
 
-    const pixelRatio = Math.max(0.25, Math.min(
-      window.devicePixelRatio || 1,
-      3,
-      Math.sqrt(
-        MAX_PIXELS / (viewport.width * viewport.height)
-      ),
-      MAX_DIMENSION / viewport.width,
-      MAX_DIMENSION / viewport.height
-    ));
-
-    const width = Math.max(
-      1, Math.floor(viewport.width * pixelRatio)
-    );
-
-    const height = Math.max(
-      1, Math.floor(viewport.height * pixelRatio)
-    );
-
-    setupWrapper();
-
-    // Render into a separate canvas.
-    // Existing PDF remains visible.
     const newCanvas = document.createElement('canvas');
-    const newCtx = newCanvas.getContext('2d', {
+    const newContext = newCanvas.getContext('2d', {
       alpha: false
     });
 
-    if (!newCtx) throw new Error('Canvas unavailable');
+    if (!newContext) {
+      throw new Error('Canvas unavailable');
+    }
 
-    newCanvas.width = width;
-    newCanvas.height = height;
+    newCanvas.width = Math.max(
+      1, Math.floor(viewport.width * ratio)
+    );
+
+    newCanvas.height = Math.max(
+      1, Math.floor(viewport.height * ratio)
+    );
 
     newCanvas.style.width = viewport.width + 'px';
     newCanvas.style.height = viewport.height + 'px';
 
     const task = page.render({
-      canvasContext: newCtx,
+      canvasContext: newContext,
       viewport,
-      transform: [
-        pixelRatio, 0,
-        0, pixelRatio,
-        0, 0
-      ],
+      transform: [ratio, 0, 0, ratio, 0, 0],
       background: '#ffffff'
     });
 
@@ -215,26 +215,22 @@ async function renderPage(number, anchor = null) {
 
     await task.promise;
 
-    if (id !== renderId || activePDF !== pdfDoc) return;
+    if (id !== renderId || activePDF !== pdfDoc) {
+      newCanvas.width = 0;
+      newCanvas.height = 0;
+      return;
+    }
 
-    // Replace old canvas only after successful rendering.
-    const oldCanvas = canvas;
-
-    oldCanvas.width = 0;
-    oldCanvas.height = 0;
-
+    // Swap only after new page is fully rendered.
     newCanvas.id = 'pdf-canvas';
 
-    oldCanvas.replaceWith(newCanvas);
+    const oldCanvas = activeCanvas;
 
-    // Update references.
-    // The original constant canvas is replaced through the wrapper.
-    // Keep a stable active canvas reference for later rendering.
+    oldCanvas.replaceWith(newCanvas);
     activeCanvas = newCanvas;
 
     pageWrapper.style.width = viewport.width + 'px';
     pageWrapper.style.height = viewport.height + 'px';
-
     pageWrapper.style.transform = 'none';
 
     textLayer.replaceChildren();
@@ -242,6 +238,7 @@ async function renderPage(number, anchor = null) {
     textLayer.style.width = viewport.width + 'px';
     textLayer.style.height = viewport.height + 'px';
 
+    // Render selectable text layer.
     const textContent = await page.getTextContent();
 
     if (id !== renderId || activePDF !== pdfDoc) return;
@@ -264,8 +261,8 @@ async function renderPage(number, anchor = null) {
 
     updateUI();
     highlightCurrentPage();
-
     status('', false);
+
     restoreAnchor(anchor);
 
     page.cleanup();
@@ -278,9 +275,9 @@ async function renderPage(number, anchor = null) {
   }
 }
 
-/* =====================================
+/* ==================================
    OPEN PDF
-===================================== */
+================================== */
 
 async function openPDF(file) {
   opening = true;
@@ -296,11 +293,17 @@ async function openPDF(file) {
   status('Opening PDF...');
 
   try {
+    if (renderTask) {
+      try {
+        renderTask.cancel();
+      } catch {}
+      renderTask = null;
+    }
+
     if (pdfDoc) {
       try {
         await pdfDoc.destroy();
       } catch {}
-
       pdfDoc = null;
     }
 
@@ -326,6 +329,21 @@ async function openPDF(file) {
       }
     };
 
+    task.onPassword = (updatePassword, reason) => {
+      const password = prompt(
+        reason === pdfjsLib.PasswordResponses.INCORRECT_PASSWORD
+          ? 'Incorrect password. Enter again:'
+          : 'Enter PDF password:'
+      );
+
+      if (password === null) {
+        status('Password entry cancelled.');
+        return;
+      }
+
+      updatePassword(password);
+    };
+
     pdfDoc = await task.promise;
 
     pageNum = 1;
@@ -333,24 +351,17 @@ async function openPDF(file) {
 
     setupWrapper();
 
-    pageWrapper.style.transform = 'none';
-
     opening = false;
-
     updateUI();
 
     await renderPage(1);
 
   } catch (error) {
     opening = false;
-
     console.error(error);
-
     status('PDF opening failed: ' + error.message);
   }
 }
-
-/* FILE OPENING */
 
 $('btn-open-file').addEventListener('click', () => {
   fileInput.click();
@@ -358,18 +369,7 @@ $('btn-open-file').addEventListener('click', () => {
 
 fileInput.addEventListener('change', async event => {
   const file = event.target.files?.[0];
-
   if (!file) return;
-
-  currentFile = file;
-
-  $('file-name').textContent = file.name;
-
-  const size = $('file-size');
-
-  if (size) {
-    size.textContent = formatFileSize(file.size);
-  }
 
   if (getFileType(file) !== 'pdf') {
     status('Please select a PDF file.');
@@ -377,24 +377,21 @@ fileInput.addEventListener('change', async event => {
     return;
   }
 
-  ++renderId;
+  currentFile = file;
 
-  if (renderTask) {
-    try {
-      renderTask.cancel();
-    } catch {}
+  $('file-name').textContent = file.name;
 
-    renderTask = null;
-  }
+  const size = $('file-size');
+  if (size) size.textContent = formatFileSize(file.size);
 
   await openPDF(file);
 
   fileInput.value = '';
 });
 
-/* =====================================
+/* ==================================
    ZOOM BUTTONS
-===================================== */
+================================== */
 
 async function changeZoom(nextZoom, anchor = null) {
   if (!pdfDoc || opening) return;
@@ -466,7 +463,6 @@ $('btn-fit').addEventListener('click', async () => {
   );
 
   updateUI();
-
   viewer.scrollTo(0, 0);
 
   await renderPage(pageNum);
@@ -489,15 +485,14 @@ $('btn-fit-width').addEventListener('click', async () => {
   );
 
   updateUI();
-
   viewer.scrollTo(0, 0);
 
   await renderPage(pageNum);
 });
 
-/* =====================================
+/* ==================================
    SMOOTH PINCH ZOOM
-===================================== */
+================================== */
 
 function touchDistance(touches) {
   return Math.hypot(
@@ -525,8 +520,6 @@ viewer.addEventListener('touchstart', event => {
     anchor: getAnchor(middle.x, middle.y)
   };
 
-  pageWrapper.style.transformOrigin = 'top left';
-
 }, { passive: true });
 
 viewer.addEventListener('touchmove', event => {
@@ -545,15 +538,15 @@ viewer.addEventListener('touchmove', event => {
     )
   );
 
-  const preview = pinch.nextZoom / pinch.startZoom;
-
   if (pinchFrame) {
     cancelAnimationFrame(pinchFrame);
   }
 
   pinchFrame = requestAnimationFrame(() => {
-    pageWrapper.style.transform =
-      `scale(${preview})`;
+    const preview = pinch.nextZoom / pinch.startZoom;
+
+    pageWrapper.style.transformOrigin = 'top left';
+    pageWrapper.style.transform = `scale(${preview})`;
 
     $('zoom-level').textContent =
       Math.round(pinch.nextZoom * 100) + '%';
@@ -607,7 +600,9 @@ viewer.addEventListener('wheel', event => {
 
 }, { passive: false });
 
-/* FULL SCREEN */
+/* ==================================
+   FULL SCREEN
+================================== */
 
 $('btn-fullscreen').addEventListener('click', async () => {
   try {
@@ -623,9 +618,7 @@ $('btn-fullscreen').addEventListener('click', async () => {
 
 document.addEventListener('fullscreenchange', () => {
   $('btn-fullscreen').textContent =
-    document.fullscreenElement
-      ? 'EXIT FULL'
-      : 'FULL SCREEN';
+    document.fullscreenElement ? 'EXIT FULL' : 'FULL SCREEN';
 });
 
 /* THEME */
@@ -635,11 +628,10 @@ $('btn-theme').addEventListener('click', () => {
 
   $('btn-theme').textContent =
     document.body.classList.contains('light-mode')
-      ? '☀️'
-      : '🌙';
+      ? '☀️' : '🌙';
 });
 
-/* SAVE PDF */
+/* SAVE ORIGINAL PDF */
 
 const saveButton = $('btn-save');
 
@@ -654,26 +646,21 @@ if (saveButton) {
     link.download = currentFile.name;
     link.click();
 
-    setTimeout(() => {
-      URL.revokeObjectURL(url);
-    }, 5000);
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
   });
 }
 
-/* =====================================
+/* ==================================
    PDF SEARCH
-===================================== */
+================================== */
 
 function updateSearchUI() {
   $('search-info').textContent = searchResults.length
     ? `${searchIndex + 1} / ${searchResults.length}`
     : '0 / 0';
 
-  $('btn-search-prev').disabled =
-    searchResults.length === 0;
-
-  $('btn-search-next').disabled =
-    searchResults.length === 0;
+  $('btn-search-prev').disabled = !searchResults.length;
+  $('btn-search-next').disabled = !searchResults.length;
 }
 
 async function getPageText(number) {
@@ -702,10 +689,8 @@ async function searchPDF() {
   if (!query) {
     searchResults = [];
     searchIndex = -1;
-
     updateSearchUI();
     highlightCurrentPage();
-
     return;
   }
 
@@ -715,7 +700,6 @@ async function searchPDF() {
   searchIndex = -1;
 
   updateSearchUI();
-
   status('Searching PDF...');
 
   try {
@@ -749,12 +733,9 @@ async function searchPDF() {
 
     if (searchResults.length) {
       searchIndex = 0;
-
       await goToSearchResult();
 
-      status(
-        `Found ${searchResults.length} matching page(s).`
-      );
+      status(`Found ${searchResults.length} matching page(s).`);
     } else {
       status('No matching text found.');
     }
@@ -769,17 +750,12 @@ async function searchPDF() {
 
 function highlightCurrentPage() {
   const query = $('pdf-search')
-    .value.trim()
-    .toLocaleLowerCase();
+    .value.trim().toLocaleLowerCase();
 
   if (!query || !textLayer) return;
 
-  const spans = textLayer.querySelectorAll('span');
-
-  spans.forEach(span => {
-    const value = (
-      span.textContent || ''
-    ).toLocaleLowerCase();
+  textLayer.querySelectorAll('span').forEach(span => {
+    const value = (span.textContent || '').toLocaleLowerCase();
 
     span.classList.toggle(
       'search-highlight',
@@ -805,9 +781,7 @@ async function goToSearchResult() {
 $('btn-search').addEventListener('click', searchPDF);
 
 $('pdf-search').addEventListener('keydown', event => {
-  if (event.key === 'Enter') {
-    searchPDF();
-  }
+  if (event.key === 'Enter') searchPDF();
 });
 
 $('btn-search-next').addEventListener('click', async () => {
